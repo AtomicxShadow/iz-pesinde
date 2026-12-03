@@ -203,3 +203,53 @@ button:active:not(:disabled){transform:translateY(1px)}
  .lobby-card{margin:5rem auto 5.5rem}
 }
 @media(max-width:360px){.home-dock{gap:.25rem}.home-dock button{width:2.85rem;height:2.85rem;min-height:2.85rem}}
+
+
+/* WorldGuessr-inspired layout treatment, implemented as original Iz Peşinde styles. */
+:root{
+  --bg:#080b0a;--panel:#111916;--line:#29362f;--ink:#f5f7f2;--soft:#aebbb2;
+  --accent:#c9f36a;--control:#19251e;--primary-ink:#10170b;
+}
+body{background:#080b0a;min-height:100svh}
+.top{height:4.75rem;background:#090e0c;border-bottom:1px solid #26332b;position:relative;z-index:5}
+.logo{font-size:.92rem;letter-spacing:.16em}
+.account-card{display:flex;align-items:center;gap:.7rem;min-height:3.1rem;padding:.35rem .8rem;background:#151e19;border:1px solid #344239;border-radius:999px;text-align:left}
+.account-avatar{display:grid;place-items:center;width:2.25rem;height:2.25rem;border-radius:50%;background:var(--accent);color:#17200e;font-weight:900}
+.account-copy{display:grid;gap:.08rem}.account-copy strong{font-size:.82rem}.account-copy small{font-size:.7rem;color:var(--soft)}
+.account-chevron{color:var(--soft);font-size:1.2rem}
+.hero{
+ min-height:calc(100svh - 4.75rem);grid-template-columns:minmax(0,1fr) minmax(19rem,27rem);
+ gap:clamp(2rem,6vw,6rem);padding:clamp(1.5rem,6vw,6rem);
+ background:
+ linear-gradient(90deg,rgba(5,10,8,.97) 0%,rgba(5,10,8,.82) 44%,rgba(5,10,8,.42) 100%),
+ linear-gradient(0deg,rgba(5,10,8,.45),transparent 65%),
+ url('https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1800&q=85') center/cover;
+}
+.intro{max-width:48rem}.intro h1{font-size:clamp(4.5rem,10vw,9.5rem);letter-spacing:-.035em;text-shadow:0 .3rem 2rem #0008}
+.lede{max-width:33rem;color:#d0d9d1;font-size:clamp(1rem,1.5vw,1.2rem);line-height:1.7}
+.mode-menu{display:grid;gap:.6rem;padding:1rem;background:rgba(10,16,13,.9);border:1px solid #35443a;border-radius:1.25rem;box-shadow:0 1.5rem 4rem #0009;backdrop-filter:blur(18px)}
+.mode-group{display:grid;gap:.45rem}
+.mode-item{display:flex;align-items:center;gap:.8rem;min-height:3.5rem;padding:.7rem .85rem;text-align:left;background:#141e18;border:1px solid transparent;border-radius:.8rem;transition:background .18s,border-color .18s,transform .18s}
+.mode-item:hover{background:#202e24;border-color:#526447;transform:translateY(-1px)}
+.mode-item span:nth-child(2){font-weight:750;flex:1}
+.mode-item small{color:#b8c6ba;font-size:.72rem}
+.mode-icon{display:grid;place-items:center;width:2rem;height:2rem;border-radius:.6rem;background:#26372a;color:var(--accent);font-size:1.1rem}
+.mode-featured{background:var(--accent);color:#15200d}
+.mode-featured .mode-icon{background:#a8d34d;color:#14200c}
+.mode-featured:hover{background:#d8ff82;border-color:transparent}
+.mode-divider{height:1px;background:#2a382f;margin:.15rem 0}
+.panel{background:rgba(16,25,20,.97);border-color:#344238;box-shadow:0 1.5rem 4rem #0008}
+.primary{background:var(--accent);color:#14200c;font-weight:800}
+.home-dock{position:fixed;left:50%;bottom:1.1rem;transform:translateX(-50%);z-index:20;padding:.35rem;background:#101914eF;border:1px solid #344238;border-radius:999px;box-shadow:0 .6rem 2rem #0008}
+.home-dock button{width:3.2rem;height:3.2rem;border-radius:50%;background:#202d24;border:1px solid #425143;font-size:1.25rem}
+.home-dock button:hover{background:var(--accent);color:#17200e}
+#status{background:#111b15;border-color:#536348}
+@media(max-width:700px){
+ .top{height:4rem;padding:0 .85rem}
+ .hero{min-height:calc(100svh - 4rem);grid-template-columns:1fr;align-content:center;gap:1.5rem;padding:1.25rem .9rem 5.5rem;background-position:center}
+ .intro h1{font-size:clamp(4rem,18vw,6.2rem);margin:.1em 0}
+ .lede{font-size:.98rem;margin:.8rem 0 0}
+ .mode-menu{padding:.75rem;gap:.5rem;border-radius:1rem}
+ .mode-item{min-height:3.15rem;padding:.55rem .7rem}
+ .account-copy small{max-width:7.5rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
