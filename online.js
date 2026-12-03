@@ -1,0 +1,51 @@
+import {firebaseConfig} from './config.js';
+
+export async function connect() {
+  if (!firebaseConfig?.databaseURL) throw new Error('Google girişi ve odalar için Firebase yapılandırması gerekiyor.');
+  const root = 'https://www.gstatic.com/firebasejs/11.10.0';
+  const [{initializeApp}, authApi, dbApi] = await Promise.all([
+    import(root + '/firebase-app.js'),
+    import(root + '/firebase-auth.js'),
+    import(root + '/firebase-database.js'),
+  ]);
+  const app = initializeApp(firebaseConfig);
+  const auth = authApi.getAuth(app);
+  const db = dbApi.getDatabase(app);
+  const {ref, get, set, onValue, serverTimestamp} = dbApi;
+  let offset = 0;
+  onValue(ref(db, '.info/serverTimeOffset'), value => { offset = value.val() || 0; });
+  await auth.authStateReady();
+  return {
+    get user() { return auth.currentUser; },
+    now: () => Date.now() + offset,
+    async login() {
+      if (!auth.currentUser) await authApi.signInWithPopup(auth, new authApi.GoogleAuthProvider());
+      return auth.currentUser;
+    },
+    logout: () => authApi.signOut(auth),
+    async create(settings, rounds) {
+      const code = crypto.randomUUID().slice(0, 8).toUpperCase();
+      const {uid, displayName} = auth.currentUser;
+      await set(ref(db, 'rooms/' + code), {
+        host: uid, settings, rounds, state: {phase: 'lobby', index: 0},
+        players: {[uid]: (displayName || 'Oyuncu').slice(0, 80)},
+      });
+      return code;
+    },
+    async join(code) {
+      const {uid, displayName} = auth.currentUser;
+      const room = (await get(ref(db, 'rooms/' + code))).val();
+      if (!room) throw new Error('Oda bulunamadı.');
+      if (room.players?.[uid]) return;
+      if (room.state.phase !== 'lobby') throw new Error('Oyun başlamış.');
+      await set(ref(db, 'rooms/' + code + '/players/' + uid), (displayName || 'Oyuncu').slice(0, 80));
+    },
+    watch: (code, callback, fail) => onValue(ref(db, 'rooms/' + code), snap => callback(snap.val()), fail),
+    phase: (code, phase, index) => set(ref(db, 'rooms/' + code + '/state'), {
+      phase, index, started: serverTimestamp(),
+    }),
+    guess: (code, index, point, hinted) => set(ref(db, 'rooms/' + code + '/guesses/' + index + '/' + auth.currentUser.uid), {
+      ...(point || {skip: true}), hinted,
+    }),
+  };
+}

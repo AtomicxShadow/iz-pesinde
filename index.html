@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111a17">
+<title>İz Peşinde · Konum Tahmin Oyunu</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="logo" href="./"><span>✦</span> İZ PEŞİNDE</a><button id="login" class="quiet">Google ile giriş</button></header>
+<main>
+<section id="home" class="hero">
+<div class="intro"><p class="eyebrow">DÜNYA SENİN OYUN ALANIN</p><h1>Nerede<br>olduğunu <em>bul.</em></h1><p class="lede">Sokakları keşfet, ipuçlarını birleştir ve tahminini haritaya bırak.</p></div>
+<form id="setup" class="panel">
+<h2>Yeni oyun</h2>
+<label>Bölge<select name="region"><option value="all">Tüm dünya</option><option value="europe">Avrupa</option><option value="turkey">Türkiye</option></select></label>
+<div class="row"><label>Tur sayısı<select name="count"><option>3</option><option selected>5</option><option>8</option></select></label><label>Tur süresi<select name="seconds"><option value="0">Süresiz</option><option value="60">1 dakika</option><option value="120" selected>2 dakika</option></select></label></div>
+<label>Keşif<select name="movement"><option value="move">Serbest gezinme</option><option value="pan">Olduğun yerde bak</option><option value="locked">Sabit görüntü</option></select></label>
+<button class="primary">Tek başına oyna</button>
+<div class="row"><button type="button" id="create">Oda kur</button><button type="button" id="join">Odaya katıl</button></div>
+</form>
+</section>
+<section id="lobby" class="panel center" hidden><h2>Çok oyunculu oda</h2><p id="roomCode"></p><ul id="players"></ul><button id="startRoom" class="primary">Oyunu başlat</button><button data-home>Ana menü</button></section>
+<section id="game" hidden>
+<div class="hud"><button data-home>Menü</button><strong id="round"></strong><span id="clock"></span><button id="hint">İpucu</button></div>
+<p id="clue" hidden></p>
+<div class="board"><div id="scene" class="scene" aria-label="Sokak görüntüsü"></div><div class="guess"><div id="map" aria-label="Tahmin haritası"></div><button class="primary" id="submit" disabled>Tahmini gönder</button></div></div>
+<div id="result" class="panel result" hidden><h2 id="resultTitle"></h2><p id="resultText"></p><ol id="rank"></ol><button id="next" class="primary">Sonraki tur</button><button id="exitResult" data-home hidden>Ana menü</button></div>
+</section>
+<p id="status" role="status" aria-live="polite"></p>
+</main>
+<script type="module" src="app.js"></script>
+</body></html>
