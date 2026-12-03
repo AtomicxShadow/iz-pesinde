@@ -152,7 +152,7 @@ function buildGuessMap(api, demo, turn) {
 }
 function setMapOpen(open) {
   show('guess', open);
-  $('mapToggle').textContent = open ? t('mapClose') : t('mapOpen');
+  $('mapToggleLabel').textContent = open ? t('mapClose') : t('mapOpen');
   $('mapToggle').setAttribute('aria-expanded', String(open));
 }
 function revealMap(turn) {
@@ -252,7 +252,7 @@ function openRound(index, started = Date.now(), previousGuess) {
   $('scene').replaceChildren();
   $('map').replaceChildren();
   setMapOpen(false);
-  $('round').textContent = t('round', {current: index + 1, total: game.rounds.length});
+  updateScoreboard(index);
   $('submit').textContent = turn.sent ? t('sent') : t('submit');
   $('submit').disabled = true;
   $('mapInstruction').textContent = turn.sent ? t('waiting') : t('pick');
@@ -281,6 +281,33 @@ function points(guess, index) {
   if (guess?.hinted) result.score = Math.floor(result.score * .8);
   return result;
 }
+function updateScoreboard(index) {
+  const region = game.settings.region === 'all' ? 'world' : game.settings.region;
+  $('gameRegion').textContent = t(region);
+  $('round').textContent = t('round', {current: index + 1, total: game.rounds.length});
+  const score = code ? game.rounds.slice(0, index + (session.revealed ? 1 : 0))
+    .reduce((sum, _, i) => sum + points(room.guesses?.[i]?.[online.user.uid], i).score, 0) : game.total;
+  $('gameScore').textContent = t('score', {score: formatNumber(score)});
+}
+let audio;
+function playGuessSound() {
+  if (!preferences.effectsVolume || !window.AudioContext) return;
+  try {
+    audio ||= new AudioContext();
+    if (audio.state === 'suspended') audio.resume().catch(() => {});
+    const tone = audio.createOscillator();
+    const gain = audio.createGain();
+    const now = audio.currentTime;
+    tone.frequency.setValueAtTime(440, now);
+    tone.frequency.exponentialRampToValueAtTime(660, now + .13);
+    gain.gain.setValueAtTime(preferences.effectsVolume / 900, now);
+    gain.gain.exponentialRampToValueAtTime(.001, now + .16);
+    tone.connect(gain);
+    gain.connect(audio.destination);
+    tone.start(now);
+    tone.stop(now + .16);
+  } catch {} // Audio availability does not affect guessing.
+}
 function results(guess, finishing = false) {
   const index = session.index;
   clearInterval(countdown);
@@ -291,9 +318,10 @@ function results(guess, finishing = false) {
   session.lastResult = {guess, finishing};
   $('mapInstruction').textContent = t('comparison');
   revealMap(session);
+  updateScoreboard(index);
   const {km, score} = points(guess, index);
   $('resultTitle').textContent = finishing ? t('finish') : places[game.rounds[index]][0];
-  $('resultText').textContent = km === null ? t('skipped') : t('distance', {km: formatNumber(Math.round(km)), score: formatNumber(score)});
+  $('resultText').textContent = km === null ? t('skipped') : t('distance', {distance: formatNumber(Math.round(preferences.units === 'mi' ? km / 1.609344 : km)), unit: preferences.units, score: formatNumber(score)});
   const lines = code ? Object.entries(room.players).map(([uid, name]) => [
     name, game.rounds.slice(0, index + 1).reduce((sum, _, i) => sum + points(room.guesses?.[i]?.[uid], i).score, 0),
   ]) : [[t('total'), game.total]];
@@ -312,6 +340,7 @@ function results(guess, finishing = false) {
 async function submit(timedOut = false) {
   const turn = session;
   if (!turn || turn.sent || (!timedOut && !turn.point)) return;
+  if (!timedOut) playGuessSound();
   turn.sent = true;
   $('submit').disabled = true;
   $('hint').disabled = true;
@@ -472,7 +501,7 @@ function applyPreferences() {
   if (room) $('roomCode').textContent = t('roomCode') + ' · ' + code;
   if (!session) return;
   setMapOpen(!$('guess').hidden);
-  $('round').textContent = t('round', {current: session.index + 1, total: game.rounds.length});
+  updateScoreboard(session.index);
   if (!game.settings.seconds) $('clock').textContent = t('unlimited');
   if (!$('clue').hidden) $('clue').textContent = clueText(session.index);
   $('submit').textContent = t(session.sent ? 'sent' : 'submit');
@@ -486,11 +515,13 @@ function fillPreferences() {
     if (field.type === 'checkbox') field.checked = value;
     else field.value = value;
   }
+  $('effectsValue').value = preferences.effectsVolume + '%';
 }
 $('settingsOpen').onclick = () => {
   fillPreferences();
   settingsDialog.showModal();
 };
+$('effectsVolume').addEventListener('input', event => { $('effectsValue').value = event.target.value + '%'; });
 preferenceForm.addEventListener('submit', event => event.preventDefault());
 preferenceForm.addEventListener('change', () => {
   const values = Object.fromEntries(new FormData(preferenceForm));

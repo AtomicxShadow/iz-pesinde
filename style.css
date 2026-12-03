@@ -90,3 +90,44 @@ button:active:not(:disabled){transform:translateY(1px)}
 @media(max-width:380px){.settings-grid{grid-template-columns:1fr}}
 :root[data-reduced-motion="true"] button{transition:none;transform:none}
 @media(prefers-reduced-motion:reduce){button{transition:none;transform:none}}
+
+/* The panorama is the game board. Keep status and controls within reach. */
+#game .board{padding:0}
+#game .scene{height:calc(100svh - 4.5rem);min-height:27rem;border:0;border-radius:0}
+.hud{position:absolute;inset:.8rem .8rem auto;z-index:702;display:flex;align-items:flex-start;justify-content:space-between;padding:0;pointer-events:none}
+.hud-actions{display:flex;gap:.4rem;pointer-events:auto}
+.hud-actions button,.hud-score{color:#fffdf4;background:#132b25e8;border:1px solid #a6c7b788;box-shadow:0 .4rem 1.1rem #0004;backdrop-filter:blur(8px)}
+.hud-actions button{border-radius:1rem}
+.hud-score{min-width:8rem;display:grid;gap:.2rem;padding:.65rem .8rem;border-radius:1rem;text-align:right}
+#gameRegion{font-size:.8rem;color:#c6e0d6}
+#gameScore{font-size:1.05rem;font-weight:800}
+#clock{color:var(--accent);font-variant-numeric:tabular-nums}
+#clue{position:absolute;z-index:702;left:.8rem;top:4.2rem;width:min(21rem,calc(100% - 10rem));padding:.65rem .8rem;color:#fffdf4;background:#132b25ed;border-radius:.75rem;box-shadow:0 .4rem 1.1rem #0004}
+.map-toggle{top:auto;bottom:max(1rem,env(safe-area-inset-bottom));right:1rem;display:flex;align-items:center;gap:.45rem;border-radius:1rem;padding:.6rem .9rem}
+.map-toggle-symbol{font-size:1.2em;line-height:1}
+.guess{top:auto;right:1rem;bottom:4.4rem;height:min(61svh,35rem);width:min(36rem,calc(100% - 2rem))}
+.settings-dialog{width:min(38rem,calc(100% - 1.5rem));padding:clamp(1rem,4vw,2rem)}
+.settings-dialog .dialog-heading{padding-bottom:.9rem;border-bottom:1px solid var(--line)}
+.settings-dialog .dialog-heading h2{font-size:clamp(1.75rem,5vw,2.4rem)}
+.settings-section{display:grid;gap:.75rem;margin:0;padding:.75rem 0 .25rem;min-width:0;border:0;border-top:1px solid var(--line)}
+.settings-section legend{font-size:1.13rem;font-weight:800;padding-right:.7rem}
+.settings-section .range-row{display:grid;grid-template-columns:auto minmax(4rem,1fr) 3.3rem;align-items:center;gap:.65rem}
+.settings-section input[type="range"]{width:100%;min-height:2.75rem;accent-color:var(--accent)}
+.range-row output{text-align:right;font-variant-numeric:tabular-nums}
+.settings-footer{margin-top:.3rem}
+@media(max-width:700px){
+  #game .scene{height:calc(100svh - 3.75rem)}
+  .hud{inset:.55rem .55rem auto}
+  .hud-score{min-width:6.7rem;font-size:.875rem;padding:.5rem .65rem}
+  .hud-actions button{padding:.45rem .65rem}
+  #clue{left:.55rem;top:4rem;width:calc(100% - 8rem)}
+  .settings-dialog[open]{width:100%;max-width:none;max-height:100%;height:100%;margin:0;border-radius:0;align-content:start;background:linear-gradient(165deg,var(--panel) 30%,var(--bg))}
+  .settings-grid{grid-template-columns:1fr}
+  .settings-grid label{display:grid;grid-template-columns:minmax(0,1fr) minmax(8.5rem,1fr);gap:.65rem;align-items:center}
+}
+
+@media(max-width:700px){
+  .hero{background-image:linear-gradient(165deg,#0b2521ed 7%,#0d211bab 47%,#08171355 75%,#081713a8),url('https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?auto=format&fit=crop&w=900&q=78')}
+  .mode-menu{width:min(90%,23rem)}
+  .mode-menu button{min-height:3.85rem}
+}

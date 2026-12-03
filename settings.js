@@ -1,4 +1,11 @@
 const messages = {
+  sound: ['Ses', 'Audio'],
+  effectsVolume: ['Efekt sesi', 'Sound effects'],
+  general: ['Genel', 'General'],
+  units: ['Mesafe birimi', 'Distance units'],
+  metric: ['Kilometre (km)', 'Metric (km)'],
+  imperial: ['Mil (mi)', 'Imperial (mi)'],
+
   "login": [
     "Google ile giriş",
     "Sign in with Google"
@@ -292,8 +299,8 @@ const messages = {
     "No guess this round."
   ],
   "distance": [
-    "{km} km uzakta · {score} puan",
-    "{km} km away · {score} points"
+    "{distance} {unit} uzakta · {score} puan",
+    "{distance} {unit} away · {score} points"
   ],
   "score": [
     "{score} puan",
@@ -342,10 +349,11 @@ const messages = {
 };
 
 export const defaults = Object.freeze({
-  language: 'tr', theme: 'dark', accent: 'lime', mapType: 'hybrid', reducedMotion: false,
+  language: 'tr', theme: 'dark', accent: 'lime', mapType: 'hybrid', reducedMotion: false, units: 'km', effectsVolume: 45,
 });
 export const options = {
   language: ['tr', 'en'],
+  units: ['km', 'mi'],
   theme: ['system', 'dark', 'light', 'midnight'],
   accent: ['lime', 'sky', 'amber', 'lilac'],
   mapType: ['hybrid', 'roadmap', 'terrain'],
@@ -358,6 +366,10 @@ function normalize(saved = {}) {
     if (values.includes(saved?.[key])) result[key] = saved[key];
   }
   result.reducedMotion = saved?.reducedMotion === true;
+  const volume = saved?.effectsVolume;
+  if (volume !== undefined && volume !== null && volume !== '' && Number.isFinite(Number(volume))) {
+    result.effectsVolume = Math.min(100, Math.max(0, Math.round(Number(volume))));
+  }
   return result;
 }
 

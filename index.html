@@ -37,11 +37,14 @@ olduğunu</span> <em data-i18n="heroAccent">bul.</em></h1><p class="lede" data-i
 </dialog>
 <section id="lobby" class="panel center" hidden><h2 data-i18n="lobby">Çok oyunculu oda</h2><p id="roomCode"></p><button id="shareRoom" data-i18n="share">Davet bağlantısını paylaş</button><ul id="players"></ul><button id="startRoom" class="primary" data-i18n="start">Oyunu başlat</button><button data-home data-i18n="home">Ana menü</button></section>
 <section id="game" hidden>
-<div class="hud"><button data-home data-i18n="menu">Menü</button><strong id="round"></strong><span id="clock"></span><button id="hint" data-i18n="hint">İpucu</button></div>
-<p id="clue" hidden></p>
 <div class="board">
 <div id="scene" class="scene" aria-label="Sokak görüntüsü" data-i18n-aria="scene"></div>
-<button type="button" id="mapToggle" class="primary map-toggle" aria-expanded="false" aria-controls="guess" data-i18n="mapOpen">Haritayı aç</button>
+<div class="hud">
+<div class="hud-actions"><button data-home data-i18n="menu">Menü</button><button id="hint" data-i18n="hint">İpucu</button></div>
+<div class="hud-score"><span id="gameRegion"></span><strong id="round"></strong><span id="gameScore"></span><span id="clock"></span></div>
+</div>
+<p id="clue" hidden></p>
+<button type="button" id="mapToggle" class="primary map-toggle" aria-expanded="false" aria-controls="guess"><span class="map-toggle-symbol" aria-hidden="true">⌖</span><span id="mapToggleLabel" data-i18n="mapOpen">Haritayı aç</span></button>
 <section id="guess" class="guess" aria-label="Tahmin paneli" data-i18n-aria="guessPanel" hidden>
 <p id="mapInstruction" class="map-instruction" data-i18n="pick">Tahmin etmek için haritaya dokun.</p>
 <div id="map" aria-label="Tahmin haritası" data-i18n-aria="map"></div>
@@ -58,15 +61,30 @@ olduğunu</span> <em data-i18n="heroAccent">bul.</em></h1><p class="lede" data-i
 <form method="dialog"><button class="quiet icon-button" data-i18n-aria="close" aria-label="Kapat">×</button></form>
 </div>
 <form id="preferences">
+<fieldset class="settings-section">
+<legend data-i18n="sound">Ses</legend>
+<label class="range-row"><span data-i18n="effectsVolume">Efekt sesi</span><input id="effectsVolume" name="effectsVolume" type="range" min="0" max="100" step="5"><output id="effectsValue" for="effectsVolume"></output></label>
+</fieldset>
+<fieldset class="settings-section">
+<legend data-i18n="general">Genel</legend>
 <div class="settings-grid">
+<label><span data-i18n="units">Mesafe birimi</span><select name="units"><option value="km" data-i18n="metric">Kilometre (km)</option><option value="mi" data-i18n="imperial">Mil (mi)</option></select></label>
 <label><span data-i18n="language">Dil</span><select name="language"><option value="tr">Türkçe</option><option value="en">English</option></select></label>
-<label><span data-i18n="theme">Tema</span><select name="theme"><option value="system" data-i18n="system">Cihaz ayarı</option><option value="dark" data-i18n="dark">Orman</option><option value="light" data-i18n="light">Açık</option><option value="midnight" data-i18n="midnight">Gece</option></select></label>
-<label><span data-i18n="accent">Vurgu rengi</span><select name="accent"><option value="lime" data-i18n="lime">Limon yeşili</option><option value="sky" data-i18n="sky">Gök mavisi</option><option value="amber" data-i18n="amber">Kehribar</option><option value="lilac" data-i18n="lilac">Leylak</option></select></label>
 <label><span data-i18n="mapView">Başlangıç haritası</span><select name="mapType" aria-describedby="mapNote"><option value="hybrid" data-i18n="hybrid">Uydu ve yol adları</option><option value="roadmap" data-i18n="roadmap">Yol haritası</option><option value="terrain" data-i18n="terrain">Arazi</option></select></label>
 </div>
 <p id="mapNote" class="map-instruction" data-i18n="mapNote">Google Maps etkin olduğunda uygulanır.</p>
+</fieldset>
+<fieldset class="settings-section">
+<legend data-i18n="appearance">Görünüm</legend>
+<div class="settings-grid">
+<label><span data-i18n="theme">Tema</span><select name="theme"><option value="system" data-i18n="system">Cihaz ayarı</option><option value="dark" data-i18n="dark">Orman</option><option value="light" data-i18n="light">Açık</option><option value="midnight" data-i18n="midnight">Gece</option></select></label>
+<label><span data-i18n="accent">Vurgu rengi</span><select name="accent"><option value="lime" data-i18n="lime">Limon yeşili</option><option value="sky" data-i18n="sky">Gök mavisi</option><option value="amber" data-i18n="amber">Kehribar</option><option value="lilac" data-i18n="lilac">Leylak</option></select></label>
+
+</div>
+
 <label class="toggle-row"><span data-i18n="motion">Geçiş animasyonlarını azalt</span><input name="reducedMotion" type="checkbox"></label>
-<div class="row"><button type="button" id="settingsReset" data-i18n="reset">Varsayılana dön</button><button type="button" id="settingsDone" class="primary" data-i18n="done">Tamam</button></div>
+</fieldset>
+<div class="row settings-footer"><button type="button" id="settingsReset" data-i18n="reset">Varsayılana dön</button><button type="button" id="settingsDone" class="primary" data-i18n="done">Tamam</button></div>
 </form>
 </dialog>
 <script type="module" src="app.js"></script>
