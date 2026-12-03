@@ -51,6 +51,7 @@ exports.joinRankedQueue = onCall({region:REGION}, async request => {
   const count=[3,5,8].includes(Number(input.count)) ? Number(input.count) : 5;
   const seconds=[0,60,120].includes(Number(input.seconds)) ? Number(input.seconds) : 120;
   const movement=["move","pan","locked"].includes(input.movement) ? input.movement : "move";
+  await db.ref("matchmaking/matches/"+uid).remove();
   const profile=(await db.ref("profiles/"+uid).get()).val() || {};
   const elo=Number.isFinite(profile.elo) ? profile.elo : START_ELO;
   const stateRef=db.ref("matchmaking/queueState");
