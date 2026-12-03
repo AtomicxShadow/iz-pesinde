@@ -1,4 +1,7 @@
 const messages = {
+  custom: ['Özel renk', 'Custom color'],
+  themeColor: ['Tema rengi', 'Theme color'],
+
   sound: ['Ses', 'Audio'],
   effectsVolume: ['Efekt sesi', 'Sound effects'],
   general: ['Genel', 'General'],
@@ -349,13 +352,13 @@ const messages = {
 };
 
 export const defaults = Object.freeze({
-  language: 'tr', theme: 'dark', accent: 'lime', mapType: 'hybrid', reducedMotion: false, units: 'km', effectsVolume: 45,
+  language: 'tr', theme: 'dark', accent: 'lime', customColor: '#d9fa74', mapType: 'hybrid', reducedMotion: false, units: 'km', effectsVolume: 45,
 });
 export const options = {
   language: ['tr', 'en'],
   units: ['km', 'mi'],
   theme: ['system', 'dark', 'light', 'midnight'],
-  accent: ['lime', 'sky', 'amber', 'lilac'],
+  accent: ['lime', 'sky', 'amber', 'lilac', 'custom'],
   mapType: ['hybrid', 'roadmap', 'terrain'],
 };
 const storageKey = 'iz-pesinde-preferences';
@@ -364,6 +367,9 @@ function normalize(saved = {}) {
   const result = {...defaults};
   for (const [key, values] of Object.entries(options)) {
     if (values.includes(saved?.[key])) result[key] = saved[key];
+  }
+  if (typeof saved?.customColor === 'string' && /^#[0-9a-f]{6}$/i.test(saved.customColor)) {
+    result.customColor = saved.customColor.toLowerCase();
   }
   result.reducedMotion = saved?.reducedMotion === true;
   const volume = saved?.effectsVolume;

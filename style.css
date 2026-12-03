@@ -131,3 +131,10 @@ button:active:not(:disabled){transform:translateY(1px)}
   .mode-menu{width:min(90%,23rem)}
   .mode-menu button{min-height:3.85rem}
 }
+
+:root[data-accent="custom"]{
+  --accent:var(--custom-accent);
+  --primary-ink:var(--custom-accent-ink);
+  --line:color-mix(in srgb,var(--custom-accent) 25%,var(--panel));
+}
+.color-row input[type="color"]{appearance:auto;width:100%;min-height:2.75rem;padding:.25rem;border:1px solid var(--line);border-radius:.65rem;background:var(--control);cursor:pointer}

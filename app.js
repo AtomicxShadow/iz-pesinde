@@ -489,6 +489,14 @@ function applyPreferences() {
   root.lang = preferences.language;
   root.dataset.theme = preferences.theme;
   root.dataset.accent = preferences.accent;
+  root.style.setProperty('--custom-accent', preferences.customColor);
+  const channels = preferences.customColor.slice(1).match(/../g).map(channel => {
+    const value = parseInt(channel, 16) / 255;
+    return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
+  });
+  const luminance = channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
+  root.style.setProperty('--custom-accent-ink', luminance > .179 ? '#000' : '#fff');
+  show('customColorRow', preferences.accent === 'custom');
   root.dataset.reducedMotion = preferences.reducedMotion;
   for (const element of document.querySelectorAll('[data-i18n]')) {
     element.textContent = t(element.dataset.i18n);
@@ -522,6 +530,10 @@ $('settingsOpen').onclick = () => {
   settingsDialog.showModal();
 };
 $('effectsVolume').addEventListener('input', event => { $('effectsValue').value = event.target.value + '%'; });
+$('customColor').addEventListener('input', event => {
+  savePreferences({...preferences, accent: 'custom', customColor: event.target.value});
+  applyPreferences();
+});
 preferenceForm.addEventListener('submit', event => event.preventDefault());
 preferenceForm.addEventListener('change', () => {
   const values = Object.fromEntries(new FormData(preferenceForm));
