@@ -6,6 +6,7 @@ const $ = id => document.getElementById(id);
 const show = (id, visible) => { $(id).hidden = !visible; };
 let notice, countdown, onlinePromise, online, unwatch, code, room, game;
 let selectedMode = 'solo';
+let profile = null, unwatchMatch, unwatchProfile;
 let mapsPromise, leafletPromise, session, sequence = 0;
 const noticeText = message => {
   $('status').textContent = message;
@@ -70,6 +71,9 @@ function clearRound() {
 function home() {
   clearRound();
   unwatch?.();
+  unwatchMatch?.();
+  unwatchMatch = null;
+  show('cancelQueue', false);
   unwatch = code = room = game = null;
   stage('home');
   show('setup', false);
@@ -87,7 +91,9 @@ function renderAccount() {
   const user = online?.user;
   const name = user?.displayName || 'Misafir';
   $('profileName').textContent = name;
-  $('profileStats').textContent = user ? 'ELO: Henüz hesaplanmadı' : 'Giriş yap';
+  const elo = Number.isFinite(profile?.elo) ? profile.elo : 1000;
+  const record = profile ? ' · '+(profile.wins||0)+'G/'+(profile.losses||0)+'M' : ' · Yeni oyuncu';
+  $('profileStats').textContent = user ? elo+' ELO'+record : 'Giriş yap';
   $('profileAvatar').textContent = (name.trim()[0] || 'İ').toLocaleUpperCase('tr-TR');
   $('login').setAttribute('aria-label', user ? name + ' · Çıkış yap' : 'Google ile giriş');
 }
@@ -96,6 +102,10 @@ async function login() {
     .catch(error => { onlinePromise = null; throw error; });
   online = await onlinePromise;
   const user = await online.login();
+  unwatchProfile?.();
+  profile = null;
+  unwatchProfile = online.watchProfile(value => { profile = value; renderAccount(); },
+    error => noticeText(error.message));
   renderAccount();
   return user;
 }
@@ -450,6 +460,9 @@ $('setup').addEventListener('submit', run(() => {
 $('login').onclick = run(async () => {
   if (online?.user) {
     home();
+    unwatchProfile?.();
+    unwatchProfile = null;
+    profile = null;
     await online.logout();
     renderAccount();
   } else await login();
@@ -457,7 +470,37 @@ $('login').onclick = run(async () => {
 $('create').onclick = run(async () => {
   await login();
   const options = settings();
+  if (selectedMode === 'ranked') {
+    $('create').disabled = true;
+    $('create').textContent = 'Eşleşme aranıyor…';
+    const result = await online.findRankedMatch(options);
+    if (result.status === 'matched' && result.roomCode) {
+      enter(result.roomCode);
+    } else {
+      noticeText('Eşleşme aranıyor. Rakip bulunduğunda otomatik katılacaksın.');
+      show('cancelQueue', true);
+      unwatchMatch?.();
+      unwatchMatch = online.watchMatch(match => {
+        if (!match?.roomCode) return;
+        unwatchMatch?.();
+        unwatchMatch = null;
+        show('cancelQueue', false);
+        enter(match.roomCode);
+      }, error => noticeText(error.message));
+    }
+    $('create').disabled = false;
+    $('create').textContent = 'Eşleşme ara';
+    return;
+  }
   enter(await online.create(options, makeRounds(options.region, options.count)));
+});
+$('cancelQueue').onclick = run(async () => {
+  unwatchMatch?.();
+  unwatchMatch = null;
+  await online.leaveRankedQueue();
+  show('cancelQueue', false);
+  $('create').textContent = 'Eşleşme ara';
+  noticeText('Eşleşme araması iptal edildi.');
 });
 const joinDialog = $('joinDialog');
 const roomCodePattern = /^[A-F0-9]{8}$/;
@@ -608,10 +651,12 @@ function openSetup(mode) {
   show('setup', true);
   show('soloStart', !multiplayer);
   show('create', multiplayer);
+  show('cancelQueue', false);
+  $('create').textContent = selectedMode === 'ranked' ? 'Eşleşme ara' : selectedMode === 'party' ? 'Oda oluştur' : MODE_INFO[selectedMode].label + ' odası oluştur';
   $('setupTitle').textContent = MODE_INFO[selectedMode].label;
   $('selectedModeSummary').textContent = multiplayer
     ? MODE_INFO[selectedMode].min + ' oyunculu oda · Davet koduyla katılım'
     : 'Bölgeyi, tur sayısını ve süreyi seç.';
-  $('create').textContent = selectedMode === 'party' ? 'Oda oluştur' : MODE_INFO[selectedMode].label + ' odası oluştur';
+  if (selectedMode !== 'ranked') $('create').textContent = selectedMode === 'party' ? 'Oda oluştur' : MODE_INFO[selectedMode].label + ' odası oluştur';
   $('setup').querySelector('select').focus();
 }
