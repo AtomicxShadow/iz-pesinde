@@ -4,14 +4,17 @@ import {firebaseConfig} from './config.js';
 export async function connect() {
   if (!firebaseConfig?.databaseURL) throw new Error(t('firebaseMissing'));
   const root = 'https://www.gstatic.com/firebasejs/11.10.0';
-  const [{initializeApp}, authApi, dbApi] = await Promise.all([
+  const [{initializeApp}, authApi, dbApi, functionsApi] = await Promise.all([
     import(root + '/firebase-app.js'),
     import(root + '/firebase-auth.js'),
     import(root + '/firebase-database.js'),
+    import(root + '/firebase-functions.js'),
   ]);
   const app = initializeApp(firebaseConfig);
   const auth = authApi.getAuth(app);
   const db = dbApi.getDatabase(app);
+  const functions = functionsApi.getFunctions(app, 'europe-west1');
+  const call = name => functionsApi.httpsCallable(functions, name);
   const {ref, get, set, onValue, serverTimestamp} = dbApi;
   let offset = 0;
   onValue(ref(db, '.info/serverTimeOffset'), value => { offset = value.val() || 0; });
@@ -24,6 +27,22 @@ export async function connect() {
       return auth.currentUser;
     },
     logout: () => authApi.signOut(auth),
+    async findRankedMatch(settings) {
+      const response = await call('joinRankedQueue')({
+        region: settings.region, count: settings.count,
+        seconds: settings.seconds, movement: settings.movement,
+      });
+      return response.data;
+    },
+    leaveRankedQueue: async () => (await call('leaveRankedQueue')()).data,
+    watchMatch(callback, fail) {
+      if (!auth.currentUser) throw new Error('Önce giriş yapmalısın.');
+      return onValue(ref(db, 'matchmaking/matches/' + auth.currentUser.uid), snap => callback(snap.val()), fail);
+    },
+    watchProfile(callback, fail) {
+      if (!auth.currentUser) return () => {};
+      return onValue(ref(db, 'profiles/' + auth.currentUser.uid), snap => callback(snap.val()), fail);
+    },
     async create(settings, rounds) {
       const code = crypto.randomUUID().slice(0, 8).toUpperCase();
       const {uid, displayName} = auth.currentUser;
