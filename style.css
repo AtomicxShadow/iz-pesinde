@@ -8,3 +8,17 @@ button,select{font:inherit;color:inherit;min-height:2.8rem;border:1px solid var(
 .eyebrow{color:var(--accent);font-size:.875rem;font-weight:700;letter-spacing:.17em}h1{font:800 clamp(4.2rem,11vw,9rem)/.83 "Barlow Condensed",Impact,sans-serif;text-transform:uppercase;margin:.15em 0}h1 em{color:var(--accent);font-style:normal}.lede{max-width:29rem;font-size:1.13rem;color:#dae5dd}
 .panel{display:grid;gap:.9rem;border:1px solid var(--line);background:var(--panel);border-radius:1.2rem;padding:1.25rem;box-shadow:0 1rem 3rem #0004}.panel h2,.panel p{margin:0}.panel h2{font-size:1.55rem}.panel label{display:grid;gap:.35rem;color:var(--soft);font-weight:600}.panel select{width:100%;color:var(--ink)}.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}.center{max-width:30rem;margin:2rem auto}.hud{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.65rem 1rem}.board{display:grid;grid-template-columns:2fr 1fr;gap:.75rem;padding:0 .75rem}.scene,#map{min-height:24rem;border:1px solid var(--line);border-radius:.8rem;overflow:hidden}.scene{background-color:#22332a;background-size:cover;background-position:center;display:grid;place-items:end start}.scene span{background:#0d1815ec;padding:.55rem .8rem;margin:.7rem;border-radius:.5rem}.guess{display:grid;grid-template-rows:1fr auto;gap:.65rem}.result{margin:.75rem auto;width:min(36rem,calc(100% - 1.5rem))}#clue{padding:.6rem 1rem;margin:0;color:var(--accent)}#status:empty{display:none}#status{position:fixed;z-index:1100;bottom:1rem;left:50%;transform:translateX(-50%);background:#122119;border:1px solid var(--line);padding:.65rem 1rem;border-radius:.75rem;width:max-content;max-width:calc(100% - 2rem);margin:0;pointer-events:none}
 @media(max-width:700px){.hero{grid-template-columns:1fr;align-content:start;padding:2rem 1rem}.top{height:3.75rem}.scene,#map{min-height:0}.board{grid-template-columns:1fr}.scene{height:44svh}#map{height:29svh}.center{margin:1rem}}
+
+/* Keep the panorama in place while the player opens the guess map. */
+.board{display:grid;grid-template-columns:minmax(0,1fr);position:relative}
+.scene{height:clamp(26rem,70svh,58rem)}
+.map-toggle{position:absolute;z-index:701;right:1.5rem;top:.75rem;width:auto;box-shadow:0 .25rem 1.2rem #0006}
+.guess{position:absolute;z-index:700;right:1.5rem;top:4.15rem;bottom:.75rem;width:min(36rem,calc(100% - 3rem));padding:.75rem;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;background:var(--panel);border:1px solid var(--line);border-radius:1rem;box-shadow:0 1rem 3rem #0007}
+.map-instruction{margin:0;color:var(--soft);font-size:.875rem}
+.guess #map{width:100%;height:100%;min-height:0;background:#22332a}
+@media(max-width:700px){
+  .board{padding:0 .5rem}
+  .scene{height:74svh;min-height:24rem}
+  .map-toggle,.guess{right:1rem}
+  .guess{width:calc(100% - 2rem)}
+}

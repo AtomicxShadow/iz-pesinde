@@ -60,7 +60,8 @@ function stage(name) {
 }
 function clearRound() {
   clearInterval(countdown);
-  session?.dispose?.();
+  session?.disposeMap?.();
+  session?.disposeScene?.();
   session = null;
   sequence++;
 }
@@ -84,23 +85,31 @@ const actualPoint = index => {
 function buildGuessMap(api, demo, turn) {
   const el = $('map');
   let marker;
+  const putMarker = point => {
+    if (demo) {
+      if (marker) marker.setLatLng(point);
+      else marker = api.circleMarker(point, {color: '#18220c', fillColor: '#d9fa74', fillOpacity: 1, radius: 8}).addTo(map);
+    } else {
+      if (!marker) marker = new api.Marker({map, position: point, title: 'Tahminin'});
+      else marker.setPosition(point);
+    }
+  };
   const choose = point => {
     if (session !== turn || turn.sent) return;
     turn.point = point;
     $('submit').disabled = false;
-    if (demo) {
-      if (marker) marker.setLatLng(point);
-      else marker = api.circleMarker(point, {color: '#9ac53e', fillOpacity: 1}).addTo(map);
-    } else {
-      if (!marker) marker = new api.Marker({map, position: point});
-      else marker.setPosition(point);
-    }
+    putMarker(point);
   };
   const map = demo
-    ? api.map(el, {worldCopyJump: true}).setView([20, 0], 2)
-    : new api.Map(el, {zoom: 2, center: {lat: 20, lng: 0}, mapTypeControl: true,
+    ? api.map(el, {worldCopyJump: true, minZoom: 2}).setView([20, 0], 2)
+    : new api.Map(el, {
+      zoom: 2, center: {lat: 20, lng: 0}, mapTypeId: api.MapTypeId.HYBRID,
+      mapTypeControl: true,
+      mapTypeControlOptions: {mapTypeIds: [api.MapTypeId.ROADMAP, api.MapTypeId.HYBRID, api.MapTypeId.TERRAIN]},
       streetViewControl: false, fullscreenControl: false, clickableIcons: false,
-      gestureHandling: 'greedy', minZoom: 2});
+      gestureHandling: 'greedy', minZoom: 2,
+    });
+  if (turn.point) putMarker(turn.point);
   if (demo) {
     api.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19,
@@ -109,14 +118,15 @@ function buildGuessMap(api, demo, turn) {
       const {lat, lng} = event.latlng.wrap();
       choose({lat, lng});
     });
-    turn.dispose = () => map.remove();
+    turn.disposeMap = () => map.remove();
+    turn.resizeMap = () => map.invalidateSize();
     turn.reveal = point => {
       api.circleMarker(point, {color: '#ff7043', fillOpacity: 1}).addTo(map);
       map.fitBounds(api.latLngBounds(turn.point ? [point, turn.point] : [point]), {maxZoom: 9, padding: [24, 24]});
     };
   } else {
     const click = map.addListener('click', event => choose(event.latLng.toJSON()));
-    turn.dispose = () => { click.remove(); api.event.clearInstanceListeners(map); };
+    turn.disposeMap = () => { click.remove(); api.event.clearInstanceListeners(map); };
     turn.reveal = point => {
       new api.Marker({map, position: point, label: '✓'});
       if (turn.point) map.fitBounds(new api.LatLngBounds().extend(point).extend(turn.point), 32);
@@ -124,20 +134,42 @@ function buildGuessMap(api, demo, turn) {
     };
   }
 }
+function setMapOpen(open) {
+  show('guess', open);
+  $('mapToggle').textContent = open ? 'Haritayı kapat' : 'Haritayı aç';
+  $('mapToggle').setAttribute('aria-expanded', String(open));
+}
+function revealMap(turn) {
+  if (turn.mapRevealed || $('guess').hidden || !turn.reveal) return;
+  turn.reveal(actualPoint(turn.index));
+  turn.mapRevealed = true;
+}
+async function toggleMap() {
+  const turn = session;
+  if (!turn) return;
+  if (!$('guess').hidden) {
+    setMapOpen(false);
+    return;
+  }
+  setMapOpen(true);
+  if (!turn.disposeMap) {
+    const api = await (mapsKey ? maps() : leaflet());
+    if (session !== turn || $('guess').hidden) return;
+    if (!turn.disposeMap) buildGuessMap(api, !mapsKey, turn);
+  }
+  turn.resizeMap?.();
+  if (turn.revealed) revealMap(turn);
+}
 async function initializeView(turn, index, generation) {
   const point = actualPoint(index);
   const scene = $('scene');
   if (!mapsKey) {
-    const api = await leaflet();
-    if (generation !== sequence) return;
-    buildGuessMap(api, true, turn);
     scene.innerHTML = '<span>İpucu denemesi · Street View için Google Maps yapılandırması gerekiyor.</span>';
     showHint(false);
     return;
   }
   const api = await maps();
   if (generation !== sequence) return;
-  buildGuessMap(api, false, turn);
   const service = new api.StreetViewService();
   let data;
   try {
@@ -160,9 +192,7 @@ async function initializeView(turn, index, generation) {
     motionTracking: false, motionTrackingControl: false,
   });
   if (movement === 'locked') scene.style.pointerEvents = 'none';
-  const disposeMap = turn.dispose;
-  turn.dispose = () => {
-    disposeMap();
+  turn.disposeScene = () => {
     panorama.setVisible(false);
     api.event.clearInstanceListeners(panorama);
     scene.style.pointerEvents = '';
@@ -182,6 +212,7 @@ function openRound(index, started = Date.now(), previousGuess) {
   const generation = sequence;
   $('scene').replaceChildren();
   $('map').replaceChildren();
+  setMapOpen(false);
   $('round').textContent = `Tur ${index + 1} / ${game.rounds.length}`;
   $('submit').textContent = turn.sent ? 'Tahmin gönderildi' : 'Tahmini gönder';
   $('submit').disabled = true;
@@ -201,9 +232,7 @@ function openRound(index, started = Date.now(), previousGuess) {
   };
   countdown = setInterval(tick, 250);
   tick();
-  initializeView(turn, index, generation).then(() => {
-    if (session === turn && turn.revealed) turn.reveal?.(actualPoint(index));
-  }).catch(error => {
+  initializeView(turn, index, generation).catch(error => {
     if (session === turn) noticeText(error.message);
   });
 }
@@ -218,8 +247,8 @@ function results(guess, finishing = false) {
   session.sent = true;
   $('submit').disabled = true;
   $('hint').disabled = true;
-  if (!session.revealed) session.reveal?.(actualPoint(index));
   session.revealed = true;
+  revealMap(session);
   const {km, score} = points(guess, index);
   $('resultTitle').textContent = finishing ? 'Oyun bitti' : places[game.rounds[index]][0];
   $('resultText').textContent = km === null ? 'Bu turda tahmin yok.' : `${Math.round(km).toLocaleString('tr-TR')} km uzakta · ${score.toLocaleString('tr-TR')} puan`;
@@ -337,4 +366,10 @@ $('next').onclick = run(() => {
 });
 $('submit').onclick = run(() => submit());
 $('hint').onclick = () => showHint(true);
+$('mapToggle').onclick = run(toggleMap);
+$('game').addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || $('guess').hidden) return;
+  setMapOpen(false);
+  $('mapToggle').focus();
+});
 document.querySelectorAll('[data-home]').forEach(button => { button.onclick = home; });

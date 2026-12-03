@@ -25,7 +25,15 @@
 <section id="game" hidden>
 <div class="hud"><button data-home>Menü</button><strong id="round"></strong><span id="clock"></span><button id="hint">İpucu</button></div>
 <p id="clue" hidden></p>
-<div class="board"><div id="scene" class="scene" aria-label="Sokak görüntüsü"></div><div class="guess"><div id="map" aria-label="Tahmin haritası"></div><button class="primary" id="submit" disabled>Tahmini gönder</button></div></div>
+<div class="board">
+<div id="scene" class="scene" aria-label="Sokak görüntüsü"></div>
+<button type="button" id="mapToggle" class="primary map-toggle" aria-expanded="false" aria-controls="guess">Haritayı aç</button>
+<section id="guess" class="guess" aria-label="Tahmin paneli" hidden>
+<p class="map-instruction">Tahmin etmek için haritaya dokun.</p>
+<div id="map" aria-label="Tahmin haritası"></div>
+<button class="primary" id="submit" disabled>Tahmini gönder</button>
+</section>
+</div>
 <div id="result" class="panel result" hidden><h2 id="resultTitle"></h2><p id="resultText"></p><ol id="rank"></ol><button id="next" class="primary">Sonraki tur</button><button id="exitResult" data-home hidden>Ana menü</button></div>
 </section>
 <p id="status" role="status" aria-live="polite"></p>
