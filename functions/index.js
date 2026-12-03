@@ -2,7 +2,7 @@ const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {onValueWritten} = require("firebase-functions/v2/database");
 const admin = require("firebase-admin");
 
-admin.initializeApp();
+admin.initializeApp({databaseURL:"https://iz-pesinde-default-rtdb.firebaseio.com"});
 const db = admin.database();
 const REGION = "europe-west1";
 const START_ELO = 1000;
@@ -61,6 +61,8 @@ exports.joinRankedQueue = onCall({region:REGION}, async request => {
   let selectedRoom=null;
 
   const tx=await stateRef.transaction(state=>{
+    pairedWith=null;
+    selectedRoom=null;
     state=state || {players:{},pending:{}};
     state.players=state.players || {};
     state.pending=state.pending || {};
