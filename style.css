@@ -253,3 +253,61 @@ body{background:#080b0a;min-height:100svh}
  .mode-item{min-height:3.15rem;padding:.55rem .7rem}
  .account-copy small{max-width:7.5rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
+
+
+/* Button motion: smooth hover, press, focus and menu entrance. */
+@keyframes button-arrive{
+  from{opacity:0;transform:translateY(10px) scale(.985)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes button-glow{
+  0%,100%{box-shadow:0 0 0 rgba(201,243,106,0)}
+  50%{box-shadow:0 0 18px rgba(201,243,106,.16)}
+}
+button{
+  position:relative;
+  transition:transform .18s cubic-bezier(.2,.8,.2,1),
+    background-color .2s ease,border-color .2s ease,
+    color .2s ease,box-shadow .2s ease,filter .2s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+button:not(:disabled):hover{
+  transform:translateY(-2px);
+  filter:brightness(1.08);
+  box-shadow:0 .45rem 1.15rem #0005;
+}
+button:not(:disabled):active{
+  transform:translateY(1px) scale(.975);
+  filter:brightness(.96);
+  box-shadow:0 .12rem .35rem #0004;
+}
+button:focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:3px;
+  box-shadow:0 0 0 5px #c9f36a22;
+}
+button:disabled{cursor:not-allowed;filter:saturate(.45)}
+.primary:not(:disabled):hover{
+  background:#dcff8c;
+  box-shadow:0 .45rem 1.3rem #c9f36a30;
+}
+.mode-menu .mode-item{animation:button-arrive .42s both}
+.mode-menu .mode-group:nth-of-type(1) .mode-item{animation-delay:.04s}
+.mode-menu .mode-group:nth-of-type(2) .mode-item:nth-child(1){animation-delay:.08s}
+.mode-menu .mode-group:nth-of-type(2) .mode-item:nth-child(2){animation-delay:.12s}
+.mode-menu .mode-group:nth-of-type(2) .mode-item:nth-child(3){animation-delay:.16s}
+.mode-menu .mode-group:nth-of-type(2) .mode-item:nth-child(4){animation-delay:.20s}
+.mode-menu .mode-group:nth-of-type(3) .mode-item{animation-delay:.24s}
+.mode-menu .mode-group:nth-of-type(4) .mode-item{animation-delay:.28s}
+.account-card:hover{border-color:var(--accent);background:#1b2a20}
+.account-card:active{transform:scale(.98)}
+.home-dock button:hover{transform:translateY(-4px) rotate(-3deg)}
+.home-dock button:active{transform:scale(.92)}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    scroll-behavior:auto!important;
+    animation-duration:.01ms!important;
+    animation-iteration-count:1!important;
+    transition-duration:.01ms!important;
+  }
+}
