@@ -42,3 +42,28 @@ export function measure(from, to) {
   const km = 12742 * Math.asin(Math.sqrt(Math.min(1, a)));
   return {km, score: Math.round(5000 * Math.exp(-km / 1800))};
 }
+
+export const englishClues = [
+  'The Bosphorus splits this city between two continents.',
+  'Look for a clock tower in this city on the Aegean coast.',
+  'This city is the capital of Türkiye.',
+  'You are near a historic harbor on the Mediterranean.',
+  'The Porsuk River flows through this city.',
+  'Mount Uludağ rises just south of this city.',
+  'You are on the Black Sea coast in northeastern Türkiye.',
+  'This city on the central Anatolian plain is associated with Rumi.',
+  'The Seine flows through this capital.',
+  'Look for monuments that date to the Roman Empire.',
+  'You may notice signs written in Catalan.',
+  'Look for bicycles and narrow canal houses.',
+  'Traffic drives on the left and the Thames is nearby.',
+  'Look for yellow trams that climb steep hills.',
+  'The Vltava River flows through this capital.',
+  'A wall once divided this capital.',
+  'Look for a busy pedestrian crossing near Shibuya.',
+  'This square is famous for its bright billboards.',
+  'The harbor is known for a building that looks like sails.',
+  'Look for an obelisk on a broad avenue in this capital.',
+  'This is a city-state in Southeast Asia.',
+  'You are on the shore of Lake Ontario.',
+];

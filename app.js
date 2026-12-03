@@ -1,5 +1,6 @@
+import {defaults, preferences, savePreferences, t, formatNumber} from './settings.js';
 import {mapsKey} from './config.js';
-import {places, makeRounds, measure} from './places.js';
+import {places, englishClues, makeRounds, measure} from './places.js';
 
 const $ = id => document.getElementById(id);
 const show = (id, visible) => { $(id).hidden = !visible; };
@@ -13,24 +14,24 @@ const noticeText = message => {
 const run = action => async event => {
   event?.preventDefault();
   try { await action(); }
-  catch (error) { noticeText(error.message || 'İşlem tamamlanamadı.'); }
+  catch (error) { noticeText(error.message || t('error')); }
 };
 function loadScript(src) {
   return new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = src;
     script.onload = resolve;
-    script.onerror = () => reject(new Error('Harita yüklenemedi. Bağlantını kontrol et.'));
+    script.onerror = () => reject(new Error(t('mapError')));
     document.head.append(script);
   });
 }
 function maps() {
   if (!mapsPromise) {
-    const params = new URLSearchParams({key: mapsKey, language: 'tr', loading: 'async', callback: '__mapsReady'});
+    const params = new URLSearchParams({key: mapsKey, language: preferences.language, loading: 'async', callback: '__mapsReady'});
     mapsPromise = new Promise((resolve, reject) => {
       window.__mapsReady = () => resolve(window.google.maps);
       window.gm_authFailure = () => {
-        const message = 'Google Maps yapılandırmasını ve alan adı izinlerini kontrol et.';
+        const message = t('mapsAuth');
         noticeText(message);
         reject(new Error(message));
       };
@@ -70,13 +71,15 @@ function home() {
   unwatch?.();
   unwatch = code = room = game = null;
   stage('home');
+  show('setup', false);
+  show('modeMenu', true);
 }
 async function login() {
   onlinePromise ||= import('./online.js').then(module => module.connect())
     .catch(error => { onlinePromise = null; throw error; });
   online = await onlinePromise;
   const user = await online.login();
-  $('login').textContent = user.displayName ? user.displayName + ' · Çıkış' : 'Çıkış yap';
+  $('login').textContent = user.displayName ? user.displayName + ' · ' + t('logout') : t('logout');
 }
 const actualPoint = index => {
   const [, , lat, lng] = places[game.rounds[index]];
@@ -90,7 +93,7 @@ function buildGuessMap(api, demo, turn) {
       if (marker) marker.setLatLng(point);
       else marker = api.circleMarker(point, {color: '#18220c', fillColor: '#d9fa74', fillOpacity: 1, radius: 8}).addTo(map);
     } else {
-      if (!marker) marker = new api.Marker({map, position: point, title: 'Tahminin'});
+      if (!marker) marker = new api.Marker({map, position: point, title: t('yourGuess')});
       else marker.setPosition(point);
     }
   };
@@ -103,7 +106,7 @@ function buildGuessMap(api, demo, turn) {
   const map = demo
     ? api.map(el, {worldCopyJump: true, minZoom: 2}).setView([20, 0], 2)
     : new api.Map(el, {
-      zoom: 2, center: {lat: 20, lng: 0}, mapTypeId: api.MapTypeId.HYBRID,
+      zoom: 2, center: {lat: 20, lng: 0}, mapTypeId: preferences.mapType,
       mapTypeControl: true,
       mapTypeControlOptions: {mapTypeIds: [api.MapTypeId.ROADMAP, api.MapTypeId.HYBRID, api.MapTypeId.TERRAIN]},
       streetViewControl: false, fullscreenControl: false, clickableIcons: false,
@@ -127,9 +130,10 @@ function buildGuessMap(api, demo, turn) {
     };
   } else {
     const click = map.addListener('click', event => choose(event.latLng.toJSON()));
+    turn.setMapType = type => map.setMapTypeId(type);
     turn.disposeMap = () => { click.remove(); api.event.clearInstanceListeners(map); };
     turn.reveal = point => {
-      new api.Marker({map, position: point, label: '✓', title: 'Gerçek konum'});
+      new api.Marker({map, position: point, label: '✓', title: t('actual')});
       if (turn.point) new api.Polyline({map, path: [turn.point, point], geodesic: true, strokeColor: '#d9fa74', strokeWeight: 3});
       if (turn.point) map.fitBounds(new api.LatLngBounds().extend(point).extend(turn.point), 32);
       else { map.setCenter(point); map.setZoom(9); }
@@ -138,7 +142,7 @@ function buildGuessMap(api, demo, turn) {
 }
 function setMapOpen(open) {
   show('guess', open);
-  $('mapToggle').textContent = open ? 'Haritayı kapat' : 'Haritayı aç';
+  $('mapToggle').textContent = open ? t('mapClose') : t('mapOpen');
   $('mapToggle').setAttribute('aria-expanded', String(open));
 }
 function revealMap(turn) {
@@ -168,11 +172,21 @@ async function toggleMap() {
   turn.resizeMap?.();
   if (turn.revealed) revealMap(turn);
 }
+function showSceneMessage(scene, key) {
+  const message = document.createElement('span');
+  message.dataset.i18n = key;
+  message.textContent = t(key);
+  scene.replaceChildren(message);
+}
+function clueText(index) {
+  const place = game.rounds[index];
+  return preferences.language === 'en' ? englishClues[place] : places[place][4];
+}
 async function initializeView(turn, index, generation) {
   const point = actualPoint(index);
   const scene = $('scene');
   if (!mapsKey) {
-    scene.innerHTML = '<span>İpucu denemesi · Street View için Google Maps yapılandırması gerekiyor.</span>';
+    showSceneMessage(scene, 'demo');
     showHint(false);
     return;
   }
@@ -180,7 +194,7 @@ async function initializeView(turn, index, generation) {
   try { api = await maps(); }
   catch (error) {
     if (generation !== sequence) return;
-    scene.innerHTML = '<span>Street View şu anda yüklenemiyor.</span>';
+    showSceneMessage(scene, 'streetError');
     showHint(false);
     throw error;
   }
@@ -191,7 +205,7 @@ async function initializeView(turn, index, generation) {
     ({data} = await service.getPanorama({location: point, radius: 1000, source: api.StreetViewSource.OUTDOOR}));
   } catch {
     if (generation === sequence) {
-      scene.innerHTML = '<span>Bu konum için panorama yüklenemedi. İpucuyla devam edebilirsin.</span>';
+      showSceneMessage(scene, 'panoError');
       showHint(false);
     }
     return;
@@ -216,7 +230,7 @@ async function initializeView(turn, index, generation) {
 function showHint(penalize) {
   if (!session || session.sent) return;
   session.hinted ||= penalize;
-  $('clue').textContent = places[game.rounds[session.index]][4];
+  $('clue').textContent = clueText(session.index);
   show('clue', true);
 }
 function openRound(index, started = Date.now(), previousGuess) {
@@ -228,10 +242,10 @@ function openRound(index, started = Date.now(), previousGuess) {
   $('scene').replaceChildren();
   $('map').replaceChildren();
   setMapOpen(false);
-  $('round').textContent = `Tur ${index + 1} / ${game.rounds.length}`;
-  $('submit').textContent = turn.sent ? 'Tahmin gönderildi' : 'Tahmini gönder';
+  $('round').textContent = t('round', {current: index + 1, total: game.rounds.length});
+  $('submit').textContent = turn.sent ? t('sent') : t('submit');
   $('submit').disabled = true;
-  $('mapInstruction').textContent = turn.sent ? 'Diğer oyuncular bekleniyor.' : 'Tahmin etmek için haritaya dokun.';
+  $('mapInstruction').textContent = turn.sent ? t('waiting') : t('pick');
   $('hint').disabled = turn.sent;
   show('result', false);
   show('clue', false);
@@ -239,7 +253,7 @@ function openRound(index, started = Date.now(), previousGuess) {
     const seconds = game.settings.seconds;
     const elapsed = (code ? online.now() : Date.now()) - started;
     const remaining = Math.max(0, Math.ceil(seconds - elapsed / 1000));
-    $('clock').textContent = seconds ? `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}` : 'Süresiz';
+    $('clock').textContent = seconds ? `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}` : t('unlimited');
     if (seconds && !remaining && !turn.sent && !turn.timeoutAttempted) {
       turn.timeoutAttempted = true;
       run(() => submit(true))();
@@ -264,23 +278,24 @@ function results(guess, finishing = false) {
   $('submit').disabled = true;
   $('hint').disabled = true;
   session.revealed = true;
-  $('mapInstruction').textContent = 'Tahminin ve gerçek konum';
+  session.lastResult = {guess, finishing};
+  $('mapInstruction').textContent = t('comparison');
   revealMap(session);
   const {km, score} = points(guess, index);
-  $('resultTitle').textContent = finishing ? 'Oyun bitti' : places[game.rounds[index]][0];
-  $('resultText').textContent = km === null ? 'Bu turda tahmin yok.' : `${Math.round(km).toLocaleString('tr-TR')} km uzakta · ${score.toLocaleString('tr-TR')} puan`;
+  $('resultTitle').textContent = finishing ? t('finish') : places[game.rounds[index]][0];
+  $('resultText').textContent = km === null ? t('skipped') : t('distance', {km: formatNumber(Math.round(km)), score: formatNumber(score)});
   const lines = code ? Object.entries(room.players).map(([uid, name]) => [
     name, game.rounds.slice(0, index + 1).reduce((sum, _, i) => sum + points(room.guesses?.[i]?.[uid], i).score, 0),
-  ]) : [['Toplam', game.total]];
+  ]) : [[t('total'), game.total]];
   const list = $('rank');
   list.replaceChildren();
   lines.sort((a, b) => b[1] - a[1]).forEach(([name, total]) => {
     const li = document.createElement('li');
-    li.textContent = `${name} · ${total.toLocaleString('tr-TR')} puan`;
+    li.textContent = `${name} · ${t('score', {score: formatNumber(total)})}`;
     list.append(li);
   });
   show('next', !finishing && (!code || room.host === online.user.uid));
-  $('next').textContent = index + 1 === game.rounds.length ? 'Sonuçları gör' : 'Sonraki tur';
+  $('next').textContent = index + 1 === game.rounds.length ? t('final') : t('next');
   show('exitResult', finishing);
   show('result', true);
 }
@@ -292,8 +307,8 @@ async function submit(timedOut = false) {
   $('hint').disabled = true;
   try {
     if (code) {
-      $('submit').textContent = 'Tahmin gönderildi';
-      $('mapInstruction').textContent = 'Diğer oyuncular bekleniyor.';
+      $('submit').textContent = t('sent');
+      $('mapInstruction').textContent = t('waiting');
       await online.guess(code, turn.index, turn.point, turn.hinted);
       maybeReveal();
     } else {
@@ -305,8 +320,8 @@ async function submit(timedOut = false) {
   } catch (error) {
     if (session === turn) {
       turn.sent = false;
-      $('submit').textContent = 'Tahmini gönder';
-      $('mapInstruction').textContent = 'Tahmin etmek için haritaya dokun.';
+      $('submit').textContent = t('submit');
+      $('mapInstruction').textContent = t('pick');
       $('submit').disabled = !turn.point;
       $('hint').disabled = false;
     }
@@ -327,13 +342,13 @@ async function maybeReveal() {
 }
 function watchRoom(value) {
   room = value;
-  if (!room) { home(); noticeText('Oda bulunamadı.'); return; }
+  if (!room) { home(); noticeText(t('roomMissing')); return; }
   game = room;
   const {phase, index, started} = room.state;
   const uid = online.user.uid;
   if (phase === 'lobby') {
     stage('lobby');
-    $('roomCode').textContent = 'Oda kodu · ' + code;
+    $('roomCode').textContent = t('roomCode') + ' · ' + code;
     $('players').replaceChildren(...Object.values(room.players).map(name => {
       const item = document.createElement('li');
       item.textContent = name;
@@ -360,7 +375,7 @@ $('login').onclick = run(async () => {
   if (online?.user) {
     home();
     await online.logout();
-    $('login').textContent = 'Google ile giriş';
+    $('login').textContent = t('login');
   } else await login();
 });
 $('create').onclick = run(async () => {
@@ -375,13 +390,12 @@ function showJoin(prefill = '') {
   $('joinError').textContent = '';
   joinDialog.showModal();
 }
-$('join').onclick = () => showJoin();
 $('joinCancel').onclick = () => joinDialog.close();
 $('joinForm').addEventListener('submit', async event => {
   event.preventDefault();
   const value = $('joinCode').value.trim().toUpperCase();
   if (!roomCodePattern.test(value)) {
-    $('joinError').textContent = 'Oda kodu 8 karakter olmalı.';
+    $('joinError').textContent = t('codeError');
     return;
   }
   $('joinError').textContent = '';
@@ -401,11 +415,11 @@ $('shareRoom').onclick = run(async () => {
   const url = new URL(location.href);
   url.searchParams.set('oda', code);
   if (navigator.share) {
-    try { await navigator.share({title: 'İz Peşinde', text: 'Odaya katıl · ' + code, url: url.href}); }
+    try { await navigator.share({title: 'İz Peşinde', text: t('join') + ' · ' + code, url: url.href}); }
     catch (error) { if (error.name !== 'AbortError') throw error; }
   } else {
     await navigator.clipboard.writeText(url.href);
-    noticeText('Davet bağlantısı kopyalandı.');
+    noticeText(t('copied'));
   }
 });
 const invitedRoom = new URLSearchParams(location.search).get('oda')?.toUpperCase();
@@ -426,3 +440,76 @@ $('game').addEventListener('keydown', event => {
   $('mapToggle').focus();
 });
 document.querySelectorAll('[data-home]').forEach(button => { button.onclick = home; });
+
+const settingsDialog = $('settingsDialog');
+const preferenceForm = $('preferences');
+const mapInstruction = $('mapInstruction');
+
+function applyPreferences() {
+  const root = document.documentElement;
+  root.lang = preferences.language;
+  root.dataset.theme = preferences.theme;
+  root.dataset.accent = preferences.accent;
+  root.dataset.reducedMotion = preferences.reducedMotion;
+  for (const element of document.querySelectorAll('[data-i18n]')) {
+    element.textContent = t(element.dataset.i18n);
+  }
+  for (const element of document.querySelectorAll('[data-i18n-aria]')) {
+    element.setAttribute('aria-label', t(element.dataset.i18nAria));
+  }
+  const user = online?.user;
+  $('login').textContent = user ? [user.displayName, t('logout')].filter(Boolean).join(' · ') : t('login');
+  if (room) $('roomCode').textContent = t('roomCode') + ' · ' + code;
+  if (!session) return;
+  setMapOpen(!$('guess').hidden);
+  $('round').textContent = t('round', {current: session.index + 1, total: game.rounds.length});
+  if (!game.settings.seconds) $('clock').textContent = t('unlimited');
+  if (!$('clue').hidden) $('clue').textContent = clueText(session.index);
+  $('submit').textContent = t(session.sent ? 'sent' : 'submit');
+  mapInstruction.textContent = t(session.sent ? 'waiting' : 'pick');
+  if (session.lastResult) results(session.lastResult.guess, session.lastResult.finishing);
+}
+
+function fillPreferences() {
+  for (const [name, value] of Object.entries(preferences)) {
+    const field = preferenceForm.elements.namedItem(name);
+    if (field.type === 'checkbox') field.checked = value;
+    else field.value = value;
+  }
+}
+$('settingsOpen').onclick = () => {
+  fillPreferences();
+  settingsDialog.showModal();
+};
+preferenceForm.addEventListener('submit', event => event.preventDefault());
+preferenceForm.addEventListener('change', () => {
+  const values = Object.fromEntries(new FormData(preferenceForm));
+  const previousMap = preferences.mapType;
+  savePreferences({...values, reducedMotion: preferenceForm.elements.reducedMotion.checked});
+  applyPreferences();
+  if (preferences.mapType !== previousMap) session?.setMapType?.(preferences.mapType);
+});
+$('settingsReset').onclick = () => {
+  savePreferences(defaults);
+  fillPreferences();
+  applyPreferences();
+  session?.setMapType?.(preferences.mapType);
+};
+$('settingsDone').onclick = () => settingsDialog.close();
+applyPreferences();
+
+$('soloMenu').onclick = () => openSetup(false);
+$('createMenu').onclick = () => openSetup(true);
+$('joinMenu').onclick = () => showJoin();
+$('backModes').onclick = () => {
+  show('setup', false);
+  show('modeMenu', true);
+  $('soloMenu').focus();
+};
+function openSetup(multiplayer) {
+  show('modeMenu', false);
+  show('setup', true);
+  show('soloStart', !multiplayer);
+  show('create', multiplayer);
+  $('setup').querySelector('select').focus();
+}

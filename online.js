@@ -1,7 +1,8 @@
+import {t} from './settings.js';
 import {firebaseConfig} from './config.js';
 
 export async function connect() {
-  if (!firebaseConfig?.databaseURL) throw new Error('Google girişi ve odalar için Firebase yapılandırması gerekiyor.');
+  if (!firebaseConfig?.databaseURL) throw new Error(t('firebaseMissing'));
   const root = 'https://www.gstatic.com/firebasejs/11.10.0';
   const [{initializeApp}, authApi, dbApi] = await Promise.all([
     import(root + '/firebase-app.js'),
@@ -28,17 +29,17 @@ export async function connect() {
       const {uid, displayName} = auth.currentUser;
       await set(ref(db, 'rooms/' + code), {
         host: uid, settings, rounds, state: {phase: 'lobby', index: 0},
-        players: {[uid]: (displayName || 'Oyuncu').slice(0, 80)},
+        players: {[uid]: (displayName || t('player')).slice(0, 80)},
       });
       return code;
     },
     async join(code) {
       const {uid, displayName} = auth.currentUser;
       const room = (await get(ref(db, 'rooms/' + code))).val();
-      if (!room) throw new Error('Oda bulunamadı.');
+      if (!room) throw new Error(t('roomMissing'));
       if (room.players?.[uid]) return;
-      if (room.state.phase !== 'lobby') throw new Error('Oyun başlamış.');
-      await set(ref(db, 'rooms/' + code + '/players/' + uid), (displayName || 'Oyuncu').slice(0, 80));
+      if (room.state.phase !== 'lobby') throw new Error(t('roomStarted'));
+      await set(ref(db, 'rooms/' + code + '/players/' + uid), (displayName || t('player')).slice(0, 80));
     },
     watch: (code, callback, fail) => onValue(ref(db, 'rooms/' + code), snap => callback(snap.val()), fail),
     phase: (code, phase, index) => set(ref(db, 'rooms/' + code + '/state'), {
