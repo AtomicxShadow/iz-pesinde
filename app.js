@@ -87,7 +87,7 @@ function renderAccount() {
   const user = online?.user;
   const name = user?.displayName || 'Misafir';
   $('profileName').textContent = name;
-  $('profileStats').textContent = user ? '500 ELO · Başlangıç' : 'Giriş yap · 500 ELO';
+  $('profileStats').textContent = user ? 'ELO: Henüz hesaplanmadı' : 'Giriş yap';
   $('profileAvatar').textContent = (name.trim()[0] || 'İ').toLocaleUpperCase('tr-TR');
   $('login').setAttribute('aria-label', user ? name + ' · Çıkış yap' : 'Google ile giriş');
 }
