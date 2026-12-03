@@ -643,6 +643,12 @@ $('createMenu').onclick = () => openSetup('party');
 $('dailyMenu').onclick = () => openSetup('solo');
 $('joinMenu').onclick = () => showJoin();
 $('backModes').onclick = () => {
+  if (unwatchMatch) {
+    unwatchMatch();
+    unwatchMatch = null;
+    online?.leaveRankedQueue?.().catch(() => {});
+    show('cancelQueue', false);
+  }
   show('setup', false);
   show('modeMenu', true);
   $('soloMenu').focus();
