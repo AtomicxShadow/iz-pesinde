@@ -87,14 +87,20 @@ const actualPoint = index => {
 };
 function buildGuessMap(api, demo, turn) {
   const el = $('map');
+  const pinUrl = new URL('./assets/guess-pin.svg', import.meta.url).href;
+  const pinWidth = 28;
+  const pinHeight = 40;
+  const icon = demo
+    ? api.icon({iconUrl: pinUrl, iconSize: [pinWidth, pinHeight], iconAnchor: [pinWidth / 2, pinHeight]})
+    : {url: pinUrl, scaledSize: new api.Size(pinWidth, pinHeight), anchor: new api.Point(pinWidth / 2, pinHeight)};
   let marker;
   const putMarker = point => {
     if (demo) {
       if (marker) marker.setLatLng(point);
-      else marker = api.circleMarker(point, {color: '#18220c', fillColor: '#d9fa74', fillOpacity: 1, radius: 8}).addTo(map);
+      else marker = api.marker(point, {icon, title: t('yourGuess'), interactive: false}).addTo(map);
     } else {
-      if (!marker) marker = new api.Marker({map, position: point, title: t('yourGuess')});
-      else marker.setPosition(point);
+      if (marker) marker.setPosition(point);
+      else marker = new api.Marker({map, position: point, icon, title: t('yourGuess'), clickable: false});
     }
   };
   const choose = point => {
@@ -125,7 +131,7 @@ function buildGuessMap(api, demo, turn) {
     turn.resizeMap = () => map.invalidateSize();
     turn.reveal = point => {
       if (turn.point) api.polyline([turn.point, point], {color: '#d9fa74', dashArray: '6 6'}).addTo(map);
-      api.circleMarker(point, {color: '#ff7043', fillOpacity: 1}).addTo(map);
+      api.circleMarker(point, {color: '#115e59', fillColor: '#5eead4', fillOpacity: 1}).addTo(map);
       map.fitBounds(api.latLngBounds(turn.point ? [point, turn.point] : [point]), {maxZoom: 9, padding: [24, 24]});
     };
   } else {
@@ -133,7 +139,11 @@ function buildGuessMap(api, demo, turn) {
     turn.setMapType = type => map.setMapTypeId(type);
     turn.disposeMap = () => { click.remove(); api.event.clearInstanceListeners(map); };
     turn.reveal = point => {
-      new api.Marker({map, position: point, label: '✓', title: t('actual')});
+      new api.Marker({
+        map, position: point, title: t('actual'),
+        icon: {path: api.SymbolPath.CIRCLE, scale: 7, strokeColor: '#115e59', strokeWeight: 2,
+          fillColor: '#5eead4', fillOpacity: 1},
+      });
       if (turn.point) new api.Polyline({map, path: [turn.point, point], geodesic: true, strokeColor: '#d9fa74', strokeWeight: 3});
       if (turn.point) map.fitBounds(new api.LatLngBounds().extend(point).extend(turn.point), 32);
       else { map.setCenter(point); map.setZoom(9); }
