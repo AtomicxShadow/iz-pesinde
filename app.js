@@ -71,6 +71,7 @@ function clearRound() {
 function home() {
   clearRound();
   unwatch?.();
+  if (unwatchMatch) online?.leaveRankedQueue?.().catch(() => {});
   unwatchMatch?.();
   unwatchMatch = null;
   show('cancelQueue', false);
@@ -473,23 +474,26 @@ $('create').onclick = run(async () => {
   if (selectedMode === 'ranked') {
     $('create').disabled = true;
     $('create').textContent = 'Eşleşme aranıyor…';
-    const result = await online.findRankedMatch(options);
-    if (result.status === 'matched' && result.roomCode) {
-      enter(result.roomCode);
-    } else {
-      noticeText('Eşleşme aranıyor. Rakip bulunduğunda otomatik katılacaksın.');
-      show('cancelQueue', true);
-      unwatchMatch?.();
-      unwatchMatch = online.watchMatch(match => {
-        if (!match?.roomCode) return;
+    try {
+      const result = await online.findRankedMatch(options);
+      if (result.status === 'matched' && result.roomCode) {
+        enter(result.roomCode);
+      } else {
+        noticeText('Eşleşme aranıyor. Rakip bulunduğunda otomatik katılacaksın.');
+        show('cancelQueue', true);
         unwatchMatch?.();
-        unwatchMatch = null;
-        show('cancelQueue', false);
-        enter(match.roomCode);
-      }, error => noticeText(error.message));
+        unwatchMatch = online.watchMatch(match => {
+          if (!match?.roomCode) return;
+          unwatchMatch?.();
+          unwatchMatch = null;
+          show('cancelQueue', false);
+          enter(match.roomCode);
+        }, error => noticeText(error.message));
+      }
+    } finally {
+      $('create').disabled = false;
+      $('create').textContent = 'Eşleşme ara';
     }
-    $('create').disabled = false;
-    $('create').textContent = 'Eşleşme ara';
     return;
   }
   enter(await online.create(options, makeRounds(options.region, options.count)));
