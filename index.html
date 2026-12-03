@@ -21,7 +21,15 @@
 <div class="row"><button type="button" id="create">Oda kur</button><button type="button" id="join">Odaya katıl</button></div>
 </form>
 </section>
-<section id="lobby" class="panel center" hidden><h2>Çok oyunculu oda</h2><p id="roomCode"></p><ul id="players"></ul><button id="startRoom" class="primary">Oyunu başlat</button><button data-home>Ana menü</button></section>
+<dialog id="joinDialog" class="panel join-dialog" aria-labelledby="joinTitle">
+<form id="joinForm">
+<h2 id="joinTitle">Odaya katıl</h2>
+<label>Oda kodu<input id="joinCode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" required autofocus></label>
+<div class="row"><button type="button" id="joinCancel">Vazgeç</button><button class="primary" id="joinSubmit">Katıl</button></div>
+<p id="joinError" role="alert"></p>
+</form>
+</dialog>
+<section id="lobby" class="panel center" hidden><h2>Çok oyunculu oda</h2><p id="roomCode"></p><button id="shareRoom">Davet bağlantısını paylaş</button><ul id="players"></ul><button id="startRoom" class="primary">Oyunu başlat</button><button data-home>Ana menü</button></section>
 <section id="game" hidden>
 <div class="hud"><button data-home>Menü</button><strong id="round"></strong><span id="clock"></span><button id="hint">İpucu</button></div>
 <p id="clue" hidden></p>
@@ -29,7 +37,7 @@
 <div id="scene" class="scene" aria-label="Sokak görüntüsü"></div>
 <button type="button" id="mapToggle" class="primary map-toggle" aria-expanded="false" aria-controls="guess">Haritayı aç</button>
 <section id="guess" class="guess" aria-label="Tahmin paneli" hidden>
-<p class="map-instruction">Tahmin etmek için haritaya dokun.</p>
+<p id="mapInstruction" class="map-instruction">Tahmin etmek için haritaya dokun.</p>
 <div id="map" aria-label="Tahmin haritası"></div>
 <button class="primary" id="submit" disabled>Tahmini gönder</button>
 </section>

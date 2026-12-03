@@ -121,6 +121,7 @@ function buildGuessMap(api, demo, turn) {
     turn.disposeMap = () => map.remove();
     turn.resizeMap = () => map.invalidateSize();
     turn.reveal = point => {
+      if (turn.point) api.polyline([turn.point, point], {color: '#d9fa74', dashArray: '6 6'}).addTo(map);
       api.circleMarker(point, {color: '#ff7043', fillOpacity: 1}).addTo(map);
       map.fitBounds(api.latLngBounds(turn.point ? [point, turn.point] : [point]), {maxZoom: 9, padding: [24, 24]});
     };
@@ -128,7 +129,8 @@ function buildGuessMap(api, demo, turn) {
     const click = map.addListener('click', event => choose(event.latLng.toJSON()));
     turn.disposeMap = () => { click.remove(); api.event.clearInstanceListeners(map); };
     turn.reveal = point => {
-      new api.Marker({map, position: point, label: '✓'});
+      new api.Marker({map, position: point, label: '✓', title: 'Gerçek konum'});
+      if (turn.point) new api.Polyline({map, path: [turn.point, point], geodesic: true, strokeColor: '#d9fa74', strokeWeight: 3});
       if (turn.point) map.fitBounds(new api.LatLngBounds().extend(point).extend(turn.point), 32);
       else { map.setCenter(point); map.setZoom(9); }
     };
@@ -153,9 +155,15 @@ async function toggleMap() {
   }
   setMapOpen(true);
   if (!turn.disposeMap) {
-    const api = await (mapsKey ? maps() : leaflet());
+    let api;
+    let demo = !mapsKey;
+    if (!demo) {
+      try { api = await maps(); }
+      catch { demo = true; }
+    }
+    if (demo) api = await leaflet();
     if (session !== turn || $('guess').hidden) return;
-    if (!turn.disposeMap) buildGuessMap(api, !mapsKey, turn);
+    if (!turn.disposeMap) buildGuessMap(api, demo, turn);
   }
   turn.resizeMap?.();
   if (turn.revealed) revealMap(turn);
@@ -168,7 +176,14 @@ async function initializeView(turn, index, generation) {
     showHint(false);
     return;
   }
-  const api = await maps();
+  let api;
+  try { api = await maps(); }
+  catch (error) {
+    if (generation !== sequence) return;
+    scene.innerHTML = '<span>Street View şu anda yüklenemiyor.</span>';
+    showHint(false);
+    throw error;
+  }
   if (generation !== sequence) return;
   const service = new api.StreetViewService();
   let data;
@@ -216,6 +231,7 @@ function openRound(index, started = Date.now(), previousGuess) {
   $('round').textContent = `Tur ${index + 1} / ${game.rounds.length}`;
   $('submit').textContent = turn.sent ? 'Tahmin gönderildi' : 'Tahmini gönder';
   $('submit').disabled = true;
+  $('mapInstruction').textContent = turn.sent ? 'Diğer oyuncular bekleniyor.' : 'Tahmin etmek için haritaya dokun.';
   $('hint').disabled = turn.sent;
   show('result', false);
   show('clue', false);
@@ -248,6 +264,7 @@ function results(guess, finishing = false) {
   $('submit').disabled = true;
   $('hint').disabled = true;
   session.revealed = true;
+  $('mapInstruction').textContent = 'Tahminin ve gerçek konum';
   revealMap(session);
   const {km, score} = points(guess, index);
   $('resultTitle').textContent = finishing ? 'Oyun bitti' : places[game.rounds[index]][0];
@@ -276,6 +293,7 @@ async function submit(timedOut = false) {
   try {
     if (code) {
       $('submit').textContent = 'Tahmin gönderildi';
+      $('mapInstruction').textContent = 'Diğer oyuncular bekleniyor.';
       await online.guess(code, turn.index, turn.point, turn.hinted);
       maybeReveal();
     } else {
@@ -288,6 +306,7 @@ async function submit(timedOut = false) {
     if (session === turn) {
       turn.sent = false;
       $('submit').textContent = 'Tahmini gönder';
+      $('mapInstruction').textContent = 'Tahmin etmek için haritaya dokun.';
       $('submit').disabled = !turn.point;
       $('hint').disabled = false;
     }
@@ -349,14 +368,48 @@ $('create').onclick = run(async () => {
   const options = settings();
   enter(await online.create(options, makeRounds(options.region, options.count)));
 });
-$('join').onclick = run(async () => {
-  const value = prompt('Oda kodunu gir')?.trim().toUpperCase();
-  if (!value) return;
-  if (!/^[A-F0-9]{8}$/.test(value)) throw new Error('Oda kodu 8 karakter olmalı.');
-  await login();
-  await online.join(value);
-  enter(value);
+const joinDialog = $('joinDialog');
+const roomCodePattern = /^[A-F0-9]{8}$/;
+function showJoin(prefill = '') {
+  $('joinCode').value = prefill;
+  $('joinError').textContent = '';
+  joinDialog.showModal();
+}
+$('join').onclick = () => showJoin();
+$('joinCancel').onclick = () => joinDialog.close();
+$('joinForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const value = $('joinCode').value.trim().toUpperCase();
+  if (!roomCodePattern.test(value)) {
+    $('joinError').textContent = 'Oda kodu 8 karakter olmalı.';
+    return;
+  }
+  $('joinError').textContent = '';
+  $('joinSubmit').disabled = true;
+  try {
+    await login();
+    await online.join(value);
+    joinDialog.close();
+    enter(value);
+  } catch (error) {
+    $('joinError').textContent = error.message;
+  } finally {
+    $('joinSubmit').disabled = false;
+  }
 });
+$('shareRoom').onclick = run(async () => {
+  const url = new URL(location.href);
+  url.searchParams.set('oda', code);
+  if (navigator.share) {
+    try { await navigator.share({title: 'İz Peşinde', text: 'Odaya katıl · ' + code, url: url.href}); }
+    catch (error) { if (error.name !== 'AbortError') throw error; }
+  } else {
+    await navigator.clipboard.writeText(url.href);
+    noticeText('Davet bağlantısı kopyalandı.');
+  }
+});
+const invitedRoom = new URLSearchParams(location.search).get('oda')?.toUpperCase();
+if (roomCodePattern.test(invitedRoom || '')) showJoin(invitedRoom);
 $('startRoom').onclick = run(() => online.phase(code, 'playing', 0));
 $('next').onclick = run(() => {
   const last = session.index + 1 === game.rounds.length;
