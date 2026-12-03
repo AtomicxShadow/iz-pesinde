@@ -1,7 +1,18 @@
 {
-  "database": {"rules": "database.rules.json"},
+  "database": {
+    "rules": "database.rules.json"
+  },
   "hosting": {
     "public": ".",
-    "ignore": ["firebase.json", "database.rules.json", "README.md", "**/.*"]
+    "ignore": [
+      "firebase.json",
+      "database.rules.json",
+      "README.md",
+      "**/.*"
+    ]
+  },
+  "functions": {
+    "source": "functions",
+    "runtime": "nodejs20"
   }
 }
