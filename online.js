@@ -39,6 +39,9 @@ export async function connect() {
       if (!room) throw new Error(t('roomMissing'));
       if (room.players?.[uid]) return;
       if (room.state.phase !== 'lobby') throw new Error(t('roomStarted'));
+      const limits = {ranked: 2, unranked: 2, team2: 4, team3: 6, party: 8};
+      const limit = limits[room.settings?.mode] || 8;
+      if (Object.keys(room.players || {}).length >= limit) throw new Error('Oda dolu.');
       await set(ref(db, 'rooms/' + code + '/players/' + uid), (displayName || t('player')).slice(0, 80));
     },
     watch: (code, callback, fail) => onValue(ref(db, 'rooms/' + code), snap => callback(snap.val()), fail),
