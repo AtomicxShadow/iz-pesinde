@@ -86,6 +86,32 @@
           ".validate": false
         }
       }
+    },
+    "matchmaking": {
+      "queueState": {
+        ".read": false,
+        ".write": false
+      },
+      "matches": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": false
+        }
+      },
+      "$other": {
+        ".read": false,
+        ".write": false
+      }
+    },
+    "profiles": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": false
+      }
+    },
+    "matchResults": {
+      ".read": false,
+      ".write": false
     }
   }
 }
