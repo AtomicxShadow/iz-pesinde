@@ -5,6 +5,8 @@ import {places, englishClues, makeRounds, measure} from './places.js';
 const $ = id => document.getElementById(id);
 const show = (id, visible) => { $(id).hidden = !visible; };
 let notice, countdown, onlinePromise, online, unwatch, code, room, game;
+let selectedMode = 'solo';
+let profile = null, unwatchMatch, unwatchProfile;
 let mapsPromise, leafletPromise, session, sequence = 0;
 const noticeText = message => {
   $('status').textContent = message;
@@ -54,7 +56,7 @@ function leaflet() {
 }
 function settings() {
   const data = new FormData($('setup'));
-  return {region: data.get('region'), count: +data.get('count'), seconds: +data.get('seconds'), movement: data.get('movement')};
+  return {region: data.get('region'), count: +data.get('count'), seconds: +data.get('seconds'), movement: data.get('movement'), mode: selectedMode};
 }
 function stage(name) {
   for (const id of ['home', 'game', 'lobby']) show(id, name === id);
@@ -69,17 +71,53 @@ function clearRound() {
 function home() {
   clearRound();
   unwatch?.();
+  if (unwatchMatch) online?.leaveRankedQueue?.().catch(() => {});
+  unwatchMatch?.();
+  unwatchMatch = null;
+  show('cancelQueue', false);
   unwatch = code = room = game = null;
   stage('home');
   show('setup', false);
   show('modeMenu', true);
+}
+const MODE_INFO = {
+  solo: {label: 'Tek Oyunculu', min: 1, max: 1},
+  ranked: {label: 'Ranked Duel', min: 2, max: 2},
+  unranked: {label: 'Unranked Match', min: 2, max: 2},
+  team2: {label: '2v2 Match', min: 4, max: 4},
+  team3: {label: '3v3 Match', min: 6, max: 6},
+  party: {label: 'Arkadaş Odası', min: 2, max: 8},
+};
+
+// Team assignment is derived from sorted player IDs so every client sees
+// the same balanced teams, even if Firebase returns object keys differently.
+function teamAssignments(players) {
+  const ids = Object.keys(players || {}).sort((a, b) => a.localeCompare(b));
+  const teams = {};
+  ids.forEach((uid, index) => { teams[uid] = index % 2 === 0 ? 'A' : 'B'; });
+  return teams;
+}
+function renderAccount() {
+  const user = online?.user;
+  const name = user?.displayName || 'Misafir';
+  $('profileName').textContent = name;
+  const elo = Number.isFinite(profile?.elo) ? profile.elo : 1000;
+  const record = profile ? ' · '+(profile.wins||0)+'G/'+(profile.losses||0)+'M' : ' · Yeni oyuncu';
+  $('profileStats').textContent = user ? elo+' ELO'+record : 'Giriş yap';
+  $('profileAvatar').textContent = (name.trim()[0] || 'İ').toLocaleUpperCase('tr-TR');
+  $('login').setAttribute('aria-label', user ? name + ' · Çıkış yap' : 'Google ile giriş');
 }
 async function login() {
   onlinePromise ||= import('./online.js').then(module => module.connect())
     .catch(error => { onlinePromise = null; throw error; });
   online = await onlinePromise;
   const user = await online.login();
-  $('login').textContent = user.displayName ? user.displayName + ' · ' + t('logout') : t('logout');
+  unwatchProfile?.();
+  profile = null;
+  unwatchProfile = online.watchProfile(value => { profile = value; renderAccount(); },
+    error => noticeText(error.message));
+  renderAccount();
+  return user;
 }
 const actualPoint = index => {
   const [, , lat, lng] = places[game.rounds[index]];
@@ -322,16 +360,45 @@ function results(guess, finishing = false) {
   const {km, score} = points(guess, index);
   $('resultTitle').textContent = finishing ? t('finish') : places[game.rounds[index]][0];
   $('resultText').textContent = km === null ? t('skipped') : t('distance', {distance: formatNumber(Math.round(preferences.units === 'mi' ? km / 1.609344 : km)), unit: preferences.units, score: formatNumber(score)});
-  const lines = code ? Object.entries(room.players).map(([uid, name]) => [
-    name, game.rounds.slice(0, index + 1).reduce((sum, _, i) => sum + points(room.guesses?.[i]?.[uid], i).score, 0),
-  ]) : [[t('total'), game.total]];
   const list = $('rank');
   list.replaceChildren();
-  lines.sort((a, b) => b[1] - a[1]).forEach(([name, total]) => {
-    const li = document.createElement('li');
-    li.textContent = `${name} · ${t('score', {score: formatNumber(total)})}`;
-    list.append(li);
-  });
+  if (code && (game.settings.mode === 'team2' || game.settings.mode === 'team3')) {
+    const assignment = teamAssignments(room.players);
+    const teamTotals = {A: 0, B: 0};
+    const members = {A: [], B: []};
+    for (const [uid, name] of Object.entries(room.players)) {
+      const total = game.rounds.slice(0, index + 1)
+        .reduce((sum, _, i) => sum + points(room.guesses?.[i]?.[uid], i).score, 0);
+      const teamId = assignment[uid] || 'A';
+      teamTotals[teamId] += total;
+      members[teamId].push({name, total});
+    }
+    const winner = teamTotals.A === teamTotals.B ? 'Berabere' : teamTotals.A > teamTotals.B ? 'Takım A önde' : 'Takım B önde';
+    const summary = document.createElement('li');
+    summary.className = 'team-score-summary';
+    summary.textContent = `${winner} · A: ${formatNumber(teamTotals.A)} — B: ${formatNumber(teamTotals.B)}`;
+    list.append(summary);
+    for (const teamId of ['A', 'B']) {
+      const heading = document.createElement('li');
+      heading.className = teamId === 'A' ? 'team-a' : 'team-b';
+      heading.textContent = `Takım ${teamId} · ${formatNumber(teamTotals[teamId])} puan`;
+      list.append(heading);
+      members[teamId].sort((a, b) => b.total - a.total).forEach(member => {
+        const li = document.createElement('li');
+        li.textContent = `  ${member.name} · ${t('score', {score: formatNumber(member.total)})}`;
+        list.append(li);
+      });
+    }
+  } else {
+    const lines = code ? Object.entries(room.players).map(([uid, name]) => [
+      name, game.rounds.slice(0, index + 1).reduce((sum, _, i) => sum + points(room.guesses?.[i]?.[uid], i).score, 0),
+    ]) : [[t('total'), game.total]];
+    lines.sort((a, b) => b[1] - a[1]).forEach(([name, total]) => {
+      const li = document.createElement('li');
+      li.textContent = `${name} · ${t('score', {score: formatNumber(total)})}`;
+      list.append(li);
+    });
+  }
   show('next', !finishing && (!code || room.host === online.user.uid));
   $('next').textContent = index + 1 === game.rounds.length ? t('final') : t('next');
   show('exitResult', finishing);
@@ -387,12 +454,50 @@ function watchRoom(value) {
   const uid = online.user.uid;
   if (phase === 'lobby') {
     stage('lobby');
+    const mode = room.settings?.mode || 'party';
+    const info = MODE_INFO[mode] || MODE_INFO.party;
+    const entries = Object.entries(room.players || {});
+    $('lobbyTitle').textContent = info.label;
     $('roomCode').textContent = t('roomCode') + ' · ' + code;
-    $('players').replaceChildren(...Object.values(room.players).map(name => {
+    $('lobbyMode').textContent = info.label + ' · ' + room.settings.count + ' tur';
+    $('lobbyCount').textContent = entries.length + '/' + info.max;
+    const readyPlayers = room.ready || {};
+    const readyCount = entries.filter(([playerId]) => readyPlayers[playerId] === true).length;
+    const teams = mode === 'team2' || mode === 'team3';
+    const assignment = teams ? teamAssignments(room.players) : {};
+    entries.sort(([a], [b]) => a.localeCompare(b));
+    $('lobbyTeamHint').textContent = teams
+      ? 'Takımlar otomatik ve dengeli kurulur; maç boyunca değişmez.'
+      : 'Oda sahibi yeterli oyuncu olduğunda başlatabilir.';
+    $('players').replaceChildren(...entries.map(([playerId, name]) => {
       const item = document.createElement('li');
-      item.textContent = name;
+      const nameLabel = document.createElement('span');
+      nameLabel.textContent = name;
+      item.append(nameLabel);
+      const ready = document.createElement('span');
+      ready.className = 'player-ready ' + (readyPlayers[playerId] === true ? 'is-ready' : 'is-waiting');
+      ready.textContent = readyPlayers[playerId] === true ? 'HAZIR' : 'BEKLİYOR';
+      item.append(ready);
+      if (teams) {
+        const teamId = assignment[playerId];
+        item.className = teamId === 'B' ? 'team-b' : 'team-a';
+        const team = document.createElement('span');
+        team.className = 'player-team';
+        team.textContent = teamId === 'B' ? 'Takım B' : 'Takım A';
+        item.append(team);
+      }
       return item;
     }));
+    const full = entries.length >= info.max;
+    const enoughPlayers = mode === 'party' ? entries.length >= info.min : full;
+    const allReady = enoughPlayers && readyCount === entries.length;
+    $('readySummary').textContent = `${readyCount}/${entries.length} oyuncu hazır`;
+    const mineReady = readyPlayers[uid] === true;
+    $('readyToggle').textContent = mineReady ? 'Hazırım ✓ · Geri al' : 'Hazırım';
+    $('readyToggle').setAttribute('aria-pressed', String(mineReady));
+    $('startRoom').disabled = !allReady;
+    $('startRoom').textContent = allReady ? t('start') : (enoughPlayers ? 'Herkesin hazır olması bekleniyor' : info.min + ' oyuncu bekleniyor');
+    show('readyToggle', true);
     show('startRoom', room.host === uid);
   } else {
     const guess = room.guesses?.[index]?.[uid];
@@ -413,14 +518,50 @@ $('setup').addEventListener('submit', run(() => {
 $('login').onclick = run(async () => {
   if (online?.user) {
     home();
+    unwatchProfile?.();
+    unwatchProfile = null;
+    profile = null;
     await online.logout();
-    $('login').textContent = t('login');
+    renderAccount();
   } else await login();
 });
 $('create').onclick = run(async () => {
   await login();
   const options = settings();
+  if (selectedMode === 'ranked') {
+    $('create').disabled = true;
+    $('create').textContent = 'Eşleşme aranıyor…';
+    try {
+      const result = await online.findRankedMatch(options);
+      if (result.status === 'matched' && result.roomCode) {
+        enter(result.roomCode);
+      } else {
+        noticeText('Eşleşme aranıyor. Rakip bulunduğunda otomatik katılacaksın.');
+        show('cancelQueue', true);
+        unwatchMatch?.();
+        unwatchMatch = online.watchMatch(match => {
+          if (!match?.roomCode) return;
+          unwatchMatch?.();
+          unwatchMatch = null;
+          show('cancelQueue', false);
+          enter(match.roomCode);
+        }, error => noticeText(error.message));
+      }
+    } finally {
+      $('create').disabled = false;
+      $('create').textContent = 'Eşleşme ara';
+    }
+    return;
+  }
   enter(await online.create(options, makeRounds(options.region, options.count)));
+});
+$('cancelQueue').onclick = run(async () => {
+  unwatchMatch?.();
+  unwatchMatch = null;
+  await online.leaveRankedQueue();
+  show('cancelQueue', false);
+  $('create').textContent = 'Eşleşme ara';
+  noticeText('Eşleşme araması iptal edildi.');
 });
 const joinDialog = $('joinDialog');
 const roomCodePattern = /^[A-F0-9]{8}$/;
@@ -463,7 +604,15 @@ $('shareRoom').onclick = run(async () => {
 });
 const invitedRoom = new URLSearchParams(location.search).get('oda')?.toUpperCase();
 if (roomCodePattern.test(invitedRoom || '')) showJoin(invitedRoom);
-$('startRoom').onclick = run(() => online.phase(code, 'playing', 0));
+$('readyToggle').onclick = run(() => online.ready(code, room?.ready?.[online.user.uid] !== true));
+$('startRoom').onclick = run(() => {
+  const entries = Object.keys(room?.players || {});
+  const ready = room?.ready || {};
+  if (entries.length < (MODE_INFO[room?.settings?.mode]?.min || 2) || !entries.every(uid => ready[uid] === true)) {
+    throw new Error('Maçı başlatmak için tüm oyuncular hazır olmalı.');
+  }
+  return online.phase(code, 'playing', 0);
+});
 $('next').onclick = run(() => {
   const last = session.index + 1 === game.rounds.length;
   if (code) return online.phase(code, last ? 'finished' : 'playing', last ? session.index : session.index + 1);
@@ -504,8 +653,7 @@ function applyPreferences() {
   for (const element of document.querySelectorAll('[data-i18n-aria]')) {
     element.setAttribute('aria-label', t(element.dataset.i18nAria));
   }
-  const user = online?.user;
-  $('login').textContent = user ? [user.displayName, t('logout')].filter(Boolean).join(' · ') : t('login');
+  renderAccount();
   if (room) $('roomCode').textContent = t('roomCode') + ' · ' + code;
   if (!session) return;
   setMapOpen(!$('guess').hidden);
@@ -551,18 +699,39 @@ $('settingsReset').onclick = () => {
 $('settingsDone').onclick = () => settingsDialog.close();
 applyPreferences();
 
-$('soloMenu').onclick = () => openSetup(false);
-$('createMenu').onclick = () => openSetup(true);
+$('soloMenu').onclick = () => openSetup('solo');
+$('rankedMenu').onclick = () => openSetup('ranked');
+$('unrankedMenu').onclick = () => openSetup('unranked');
+$('team2Menu').onclick = () => openSetup('team2');
+$('team3Menu').onclick = () => openSetup('team3');
+$('createMenu').onclick = () => openSetup('party');
+$('dailyMenu').onclick = () => openSetup('solo');
 $('joinMenu').onclick = () => showJoin();
 $('backModes').onclick = () => {
+  if (unwatchMatch) {
+    unwatchMatch();
+    unwatchMatch = null;
+    online?.leaveRankedQueue?.().catch(() => {});
+    show('cancelQueue', false);
+  }
   show('setup', false);
   show('modeMenu', true);
   $('soloMenu').focus();
+  selectedMode = 'solo';
 };
-function openSetup(multiplayer) {
+function openSetup(mode) {
+  selectedMode = MODE_INFO[mode] ? mode : 'solo';
+  const multiplayer = selectedMode !== 'solo';
   show('modeMenu', false);
   show('setup', true);
   show('soloStart', !multiplayer);
   show('create', multiplayer);
+  show('cancelQueue', false);
+  $('create').textContent = selectedMode === 'ranked' ? 'Eşleşme ara' : selectedMode === 'party' ? 'Oda oluştur' : MODE_INFO[selectedMode].label + ' odası oluştur';
+  $('setupTitle').textContent = MODE_INFO[selectedMode].label;
+  $('selectedModeSummary').textContent = multiplayer
+    ? MODE_INFO[selectedMode].min + ' oyunculu oda · Davet koduyla katılım'
+    : 'Bölgeyi, tur sayısını ve süreyi seç.';
+  if (selectedMode !== 'ranked') $('create').textContent = selectedMode === 'party' ? 'Oda oluştur' : MODE_INFO[selectedMode].label + ' odası oluştur';
   $('setup').querySelector('select').focus();
 }

@@ -25,3 +25,12 @@ Oyuncudan ücret alınmaz. Google Maps ve Firebase kullanımı proje sahibinin k
 Mesafe büyüdükçe puan düşer. Tur başına en fazla 5.000 puan alınır. İsteğe bağlı ipucu turun puanını %20 düşürür. Street View ayarsızsa veya panorama bulunamazsa ipucu otomatik görünür ve ceza uygulanmaz.
 
 Arkadaş odaları ev sahibinin oturumuyla ilerler. Oyuncular aynı oda koduyla yeniden katılabilir. Konum kataloğu ve puanlama tarayıcıya dağıtıldığı için bu sürüm arkadaşlar arası oyun içindir. Herkese açık rekabetçi eşleştirme ve hile önleme altyapısı içermez.
+
+## Çok oyunculu modlar
+
+- **Ranked Duel:** İki oyunculu ELO eşleştirmesi. ELO güncellemesi için Cloud Functions dağıtımı gerekir.
+- **Unranked:** İki oyunculu, ELO'suz maç.
+- **2v2 ve 3v3:** Sırasıyla 4 ve 6 oyuncu tamamlandığında oda sahibi maçı başlatabilir. Takımlar oyuncu kimliklerinden deterministik biçimde dengeli oluşturulur; böylece herkes aynı takım dağılımını görür. Lobi ekranında A/B takım etiketleri, oyuncu hazır durumları ve hazır sayacı görünür. Her oyuncu kendi hazır durumunu değiştirebilir; oda sahibi ancak gerekli oyuncu sayısı tamamlandığında ve herkes hazır olduğunda maçı başlatabilir. Bu koşul Realtime Database kurallarıyla da denetlenir. Sonuç ekranı oyuncu puanlarının yanında takım toplamlarını ve önde olan takımı gösterir.
+- **Arkadaş odası:** 2–8 oyuncu, davet kodu ve bağlantı paylaşımı.
+
+Takım modlarında oda sahibinin maçı başlatabilmesi için takım modu kapasitesinin dolması ve tüm oyuncuların hazır olması gerekir. Gerçek zamanlı çevrimiçi özellikler Firebase Authentication ve Realtime Database kurulumuna bağlıdır.

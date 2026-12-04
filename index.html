@@ -8,23 +8,46 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="top"><a class="logo" href="./"><span>✦</span> İZ PEŞİNDE</a><div class="header-actions"><button id="login" class="quiet">Google ile giriş</button><button id="settingsOpen" class="settings-open" aria-haspopup="dialog"><span aria-hidden="true">⚙</span> <span data-i18n="settings">Ayarlar</span></button></div></header>
+<header class="top">
+<a class="logo" href="./"><span>✦</span> İZ PEŞİNDE</a>
+<button id="login" class="account-card" type="button" aria-label="Google ile giriş">
+  <span class="account-avatar" id="profileAvatar">İ</span>
+  <span class="account-copy"><strong id="profileName">Misafir</strong><small id="profileStats">Giriş yap · 500 ELO</small></span>
+  <span class="account-chevron" aria-hidden="true">⌄</span>
+</button>
+</header>
 <main>
 <section id="home" class="hero">
 <div class="intro"><h1><span data-i18n="heroLead">Nerede
 olduğunu</span> <em data-i18n="heroAccent">bul.</em></h1><p class="lede" data-i18n="heroBody">Sokakları keşfet, ipuçlarını birleştir ve tahminini haritaya bırak.</p></div>
-<nav id="modeMenu" class="mode-menu" aria-label="İz Peşinde">
-<button id="soloMenu"><span aria-hidden="true">✦</span><span data-i18n="solo">Tek başına oyna</span></button>
-<button id="createMenu"><span aria-hidden="true">+</span><span data-i18n="create">Oda kur</span></button>
-<button id="joinMenu"><span aria-hidden="true">↪</span><span data-i18n="join">Odaya katıl</span></button>
+<nav id="modeMenu" class="mode-menu" aria-label="Oyun modları">
+  <div class="mode-group">
+    <button id="soloMenu" class="mode-item mode-featured" type="button"><span class="mode-icon">◎</span><span>Tek Oyunculu</span></button>
+  </div>
+  <div class="mode-divider"></div>
+  <div class="mode-group">
+    <button id="rankedMenu" class="mode-item" type="button"><span class="mode-icon">♜</span><span>Ranked Duel</span><small>1v1 · ELO</small></button>
+    <button id="unrankedMenu" class="mode-item" type="button"><span class="mode-icon">ϟ</span><span>Unranked Match</span></button>
+    <button id="team2Menu" class="mode-item" type="button"><span class="mode-icon">♧</span><span>2v2 Match</span></button>
+    <button id="team3Menu" class="mode-item" type="button"><span class="mode-icon">♧</span><span>3v3 Match</span></button>
+  </div>
+  <div class="mode-divider"></div>
+  <div class="mode-group">
+    <button id="createMenu" class="mode-item" type="button"><span class="mode-icon">＋</span><span>Oda Kur</span></button>
+    <button id="joinMenu" class="mode-item" type="button"><span class="mode-icon">⇥</span><span>Odaya Katıl</span></button>
+  </div>
+  <div class="mode-divider"></div>
+  <div class="mode-group">
+    <button id="dailyMenu" class="mode-item" type="button"><span class="mode-icon">▦</span><span>Günlük Görev</span></button>
+  </div>
 </nav>
 <form id="setup" class="panel" hidden>
-<h2 data-i18n="newGame">Yeni oyun</h2>
+<h2 id="setupTitle">Yeni oyun</h2><p id="selectedModeSummary" class="setup-summary">Oyun seçeneklerini belirle.</p>
 <label><span data-i18n="region">Bölge</span><select name="region"><option value="all" data-i18n="world">Tüm dünya</option><option value="europe" data-i18n="europe">Avrupa</option><option value="turkey" data-i18n="turkey">Türkiye</option></select></label>
 <div class="row"><label><span data-i18n="roundCount">Tur sayısı</span><select name="count"><option>3</option><option selected>5</option><option>8</option></select></label><label><span data-i18n="roundTime">Tur süresi</span><select name="seconds"><option value="0" data-i18n="unlimited">Süresiz</option><option value="60" data-i18n="minute">1 dakika</option><option value="120" selected data-i18n="minutes">2 dakika</option></select></label></div>
 <label><span data-i18n="explore">Keşif</span><select name="movement"><option value="move" data-i18n="move">Serbest gezinme</option><option value="pan" data-i18n="pan">Olduğun yerde bak</option><option value="locked" data-i18n="locked">Sabit görüntü</option></select></label>
 <button id="soloStart" class="primary" data-i18n="solo">Tek başına oyna</button>
-<button type="button" class="primary" id="create" data-i18n="create" hidden>Oda kur</button><button type="button" id="backModes" data-i18n="home">Ana menü</button>
+<button type="button" class="primary" id="create" data-i18n="create" hidden>Oda kur</button><button type="button" id="cancelQueue" hidden>Eşleşme aramayı iptal et</button><button type="button" id="backModes" data-i18n="home">Ana menü</button>
 </form>
 </section>
 <dialog id="joinDialog" class="panel join-dialog" aria-labelledby="joinTitle">
@@ -35,7 +58,17 @@ olduğunu</span> <em data-i18n="heroAccent">bul.</em></h1><p class="lede" data-i
 <p id="joinError" role="alert"></p>
 </form>
 </dialog>
-<section id="lobby" class="panel center" hidden><h2 data-i18n="lobby">Çok oyunculu oda</h2><p id="roomCode"></p><button id="shareRoom" data-i18n="share">Davet bağlantısını paylaş</button><ul id="players"></ul><button id="startRoom" class="primary" data-i18n="start">Oyunu başlat</button><button data-home data-i18n="home">Ana menü</button></section>
+<section id="lobby" class="panel center lobby-card" hidden>
+  <div class="lobby-heading"><span class="lobby-kicker">İZ PEŞİNDE · ÇOK OYUNCULU</span><h2 id="lobbyTitle">Arkadaş Odası</h2><p id="roomCode" class="room-code"></p></div>
+  <div class="lobby-meta"><div><small>MOD</small><strong id="lobbyMode">Arkadaş Odası</strong></div><div><small>OYUNCULAR</small><strong id="lobbyCount">1/8</strong></div></div>
+  <button id="shareRoom" class="primary" data-i18n="share">Davet bağlantısını paylaş</button>
+  <button id="readyToggle" type="button" class="ready-toggle" aria-pressed="false">Hazır değilim</button>
+  <p id="readySummary" class="lobby-ready-summary" aria-live="polite">Oyuncuların hazır olması bekleniyor.</p>
+  <div class="roster-heading"><strong>Oyuncular</strong><span id="lobbyTeamHint">Oda sahibi oyunu başlatabilir.</span></div>
+  <ul id="players" class="player-roster"></ul>
+  <button id="startRoom" class="primary" data-i18n="start">Oyunu başlat</button>
+  <button data-home data-i18n="home">Ana menü</button>
+</section>
 <section id="game" hidden>
 <div class="board">
 <div id="scene" class="scene" aria-label="Sokak görüntüsü" data-i18n-aria="scene"></div>
@@ -55,6 +88,9 @@ olduğunu</span> <em data-i18n="heroAccent">bul.</em></h1><p class="lede" data-i
 </section>
 <p id="status" role="status" aria-live="polite"></p>
 </main>
+<nav class="home-dock" aria-label="Alt menü">
+  <button type="button" id="settingsOpen" aria-label="Ayarlar" title="Ayarlar"><span>⚙</span></button>
+</nav>
 <dialog id="settingsDialog" class="panel settings-dialog" aria-labelledby="settingsTitle">
 <div class="dialog-heading">
 <h2 id="settingsTitle" data-i18n="settings">Ayarlar</h2>
