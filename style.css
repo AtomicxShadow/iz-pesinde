@@ -345,3 +345,12 @@ button:disabled{cursor:not-allowed;filter:saturate(.45)}
   font-weight:800;
   list-style:none;
 }
+
+
+/* Ready checks for private and team lobbies. */
+.ready-toggle{width:100%;margin:.65rem 0;border:1px solid var(--accent);background:#202d24;color:var(--text);font-weight:800}
+.ready-toggle[aria-pressed="true"]{background:var(--accent);color:#14200c}
+.lobby-ready-summary{text-align:center;color:var(--muted);font-size:.9rem;margin:.35rem 0 .8rem}
+.player-ready{margin-left:auto;font-size:.68rem;font-weight:900;letter-spacing:.06em}
+.player-ready.is-ready{color:#a3e635}
+.player-ready.is-waiting{color:#a1a1aa}
