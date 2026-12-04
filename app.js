@@ -88,6 +88,15 @@ const MODE_INFO = {
   team3: {label: '3v3 Match', min: 6, max: 6},
   party: {label: 'Arkadaş Odası', min: 2, max: 8},
 };
+
+// Team assignment is derived from sorted player IDs so every client sees
+// the same balanced teams, even if Firebase returns object keys differently.
+function teamAssignments(players) {
+  const ids = Object.keys(players || {}).sort((a, b) => a.localeCompare(b));
+  const teams = {};
+  ids.forEach((uid, index) => { teams[uid] = index % 2 === 0 ? 'A' : 'B'; });
+  return teams;
+}
 function renderAccount() {
   const user = online?.user;
   const name = user?.displayName || 'Misafir';
@@ -351,16 +360,45 @@ function results(guess, finishing = false) {
   const {km, score} = points(guess, index);
   $('resultTitle').textContent = finishing ? t('finish') : places[game.rounds[index]][0];
   $('resultText').textContent = km === null ? t('skipped') : t('distance', {distance: formatNumber(Math.round(preferences.units === 'mi' ? km / 1.609344 : km)), unit: preferences.units, score: formatNumber(score)});
-  const lines = code ? Object.entries(room.players).map(([uid, name]) => [
-    name, game.rounds.slice(0, index + 1).reduce((sum, _, i) => sum + points(room.guesses?.[i]?.[uid], i).score, 0),
-  ]) : [[t('total'), game.total]];
   const list = $('rank');
   list.replaceChildren();
-  lines.sort((a, b) => b[1] - a[1]).forEach(([name, total]) => {
-    const li = document.createElement('li');
-    li.textContent = `${name} · ${t('score', {score: formatNumber(total)})}`;
-    list.append(li);
-  });
+  if (code && (game.settings.mode === 'team2' || game.settings.mode === 'team3')) {
+    const assignment = teamAssignments(room.players);
+    const teamTotals = {A: 0, B: 0};
+    const members = {A: [], B: []};
+    for (const [uid, name] of Object.entries(room.players)) {
+      const total = game.rounds.slice(0, index + 1)
+        .reduce((sum, _, i) => sum + points(room.guesses?.[i]?.[uid], i).score, 0);
+      const teamId = assignment[uid] || 'A';
+      teamTotals[teamId] += total;
+      members[teamId].push({name, total});
+    }
+    const winner = teamTotals.A === teamTotals.B ? 'Berabere' : teamTotals.A > teamTotals.B ? 'Takım A önde' : 'Takım B önde';
+    const summary = document.createElement('li');
+    summary.className = 'team-score-summary';
+    summary.textContent = `${winner} · A: ${formatNumber(teamTotals.A)} — B: ${formatNumber(teamTotals.B)}`;
+    list.append(summary);
+    for (const teamId of ['A', 'B']) {
+      const heading = document.createElement('li');
+      heading.className = teamId === 'A' ? 'team-a' : 'team-b';
+      heading.textContent = `Takım ${teamId} · ${formatNumber(teamTotals[teamId])} puan`;
+      list.append(heading);
+      members[teamId].sort((a, b) => b.total - a.total).forEach(member => {
+        const li = document.createElement('li');
+        li.textContent = `  ${member.name} · ${t('score', {score: formatNumber(member.total)})}`;
+        list.append(li);
+      });
+    }
+  } else {
+    const lines = code ? Object.entries(room.players).map(([uid, name]) => [
+      name, game.rounds.slice(0, index + 1).reduce((sum, _, i) => sum + points(room.guesses?.[i]?.[uid], i).score, 0),
+    ]) : [[t('total'), game.total]];
+    lines.sort((a, b) => b[1] - a[1]).forEach(([name, total]) => {
+      const li = document.createElement('li');
+      li.textContent = `${name} · ${t('score', {score: formatNumber(total)})}`;
+      list.append(li);
+    });
+  }
   show('next', !finishing && (!code || room.host === online.user.uid));
   $('next').textContent = index + 1 === game.rounds.length ? t('final') : t('next');
   show('exitResult', finishing);
@@ -424,15 +462,20 @@ function watchRoom(value) {
     $('lobbyMode').textContent = info.label + ' · ' + room.settings.count + ' tur';
     $('lobbyCount').textContent = entries.length + '/' + info.max;
     const teams = mode === 'team2' || mode === 'team3';
-    $('lobbyTeamHint').textContent = teams ? 'Oyuncular katıldıkça takımlar dengelenir.' : 'Oda sahibi yeterli oyuncu olduğunda başlatabilir.';
-    $('players').replaceChildren(...entries.map(([playerId, name], index) => {
+    const assignment = teams ? teamAssignments(room.players) : {};
+    entries.sort(([a], [b]) => a.localeCompare(b));
+    $('lobbyTeamHint').textContent = teams
+      ? 'Takımlar otomatik ve dengeli kurulur; maç boyunca değişmez.'
+      : 'Oda sahibi yeterli oyuncu olduğunda başlatabilir.';
+    $('players').replaceChildren(...entries.map(([playerId, name]) => {
       const item = document.createElement('li');
       item.textContent = name;
       if (teams) {
-        item.className = index % 2 ? 'team-b' : 'team-a';
+        const teamId = assignment[playerId];
+        item.className = teamId === 'B' ? 'team-b' : 'team-a';
         const team = document.createElement('span');
         team.className = 'player-team';
-        team.textContent = index % 2 ? 'Takım B' : 'Takım A';
+        team.textContent = teamId === 'B' ? 'Takım B' : 'Takım A';
         item.append(team);
       }
       return item;
