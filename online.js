@@ -64,7 +64,7 @@ export async function connect() {
       if (Object.keys(room.players || {}).length >= limit) throw new Error('Oda dolu.');
       await set(ref(db, 'rooms/' + code + '/players/' + uid), (displayName || t('player')).slice(0, 80));
     },
-    ready: (code, value) => set(ref(db, 'rooms/' + code + '/ready/' + auth.currentUser.uid), !!value),
+    ready: (code, value) => set(ref(db, 'rooms/' + code + '/ready/' + auth.currentUser.uid), value ? true : null),
     watch: (code, callback, fail) => onValue(ref(db, 'rooms/' + code), snap => callback(snap.val()), fail),
     phase: (code, phase, index) => set(ref(db, 'rooms/' + code + '/state'), {
       phase, index, started: serverTimestamp(),
