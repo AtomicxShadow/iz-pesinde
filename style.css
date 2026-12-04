@@ -311,3 +311,37 @@ button:disabled{cursor:not-allowed;filter:saturate(.45)}
     transition-duration:.01ms!important;
   }
 }
+
+
+/* Multiplayer team lobby and team result presentation. */
+.player-roster li.team-a,.player-roster li.team-b{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:.75rem;
+}
+.player-team{
+  flex:0 0 auto;
+  padding:.22rem .55rem;
+  border:1px solid currentColor;
+  border-radius:999px;
+  font-size:.72rem;
+  font-weight:800;
+  letter-spacing:.03em;
+}
+#rank .team-score-summary{
+  margin-bottom:.65rem;
+  padding:.7rem .85rem;
+  border:1px solid var(--accent);
+  border-radius:.75rem;
+  background:color-mix(in srgb,var(--accent) 10%,transparent);
+  font-weight:800;
+  list-style:none;
+}
+#rank li.team-a,#rank li.team-b{
+  margin-top:.7rem;
+  padding:.5rem .7rem;
+  border-radius:.55rem;
+  font-weight:800;
+  list-style:none;
+}
