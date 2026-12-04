@@ -461,6 +461,8 @@ function watchRoom(value) {
     $('roomCode').textContent = t('roomCode') + ' · ' + code;
     $('lobbyMode').textContent = info.label + ' · ' + room.settings.count + ' tur';
     $('lobbyCount').textContent = entries.length + '/' + info.max;
+    const readyPlayers = room.ready || {};
+    const readyCount = entries.filter(([playerId]) => readyPlayers[playerId] === true).length;
     const teams = mode === 'team2' || mode === 'team3';
     const assignment = teams ? teamAssignments(room.players) : {};
     entries.sort(([a], [b]) => a.localeCompare(b));
@@ -469,7 +471,13 @@ function watchRoom(value) {
       : 'Oda sahibi yeterli oyuncu olduğunda başlatabilir.';
     $('players').replaceChildren(...entries.map(([playerId, name]) => {
       const item = document.createElement('li');
-      item.textContent = name;
+      const nameLabel = document.createElement('span');
+      nameLabel.textContent = name;
+      item.append(nameLabel);
+      const ready = document.createElement('span');
+      ready.className = 'player-ready ' + (readyPlayers[playerId] === true ? 'is-ready' : 'is-waiting');
+      ready.textContent = readyPlayers[playerId] === true ? 'HAZIR' : 'BEKLİYOR';
+      item.append(ready);
       if (teams) {
         const teamId = assignment[playerId];
         item.className = teamId === 'B' ? 'team-b' : 'team-a';
@@ -481,9 +489,15 @@ function watchRoom(value) {
       return item;
     }));
     const full = entries.length >= info.max;
-    const ready = mode === 'party' ? entries.length >= info.min : full;
-    $('startRoom').disabled = !ready;
-    $('startRoom').textContent = ready ? t('start') : info.min + ' oyuncu bekleniyor';
+    const enoughPlayers = mode === 'party' ? entries.length >= info.min : full;
+    const allReady = enoughPlayers && readyCount === entries.length;
+    $('readySummary').textContent = `${readyCount}/${entries.length} oyuncu hazır`;
+    const mineReady = readyPlayers[uid] === true;
+    $('readyToggle').textContent = mineReady ? 'Hazırım ✓ · Geri al' : 'Hazırım';
+    $('readyToggle').setAttribute('aria-pressed', String(mineReady));
+    $('startRoom').disabled = !allReady;
+    $('startRoom').textContent = allReady ? t('start') : (enoughPlayers ? 'Herkesin hazır olması bekleniyor' : info.min + ' oyuncu bekleniyor');
+    show('readyToggle', true);
     show('startRoom', room.host === uid);
   } else {
     const guess = room.guesses?.[index]?.[uid];
@@ -590,7 +604,15 @@ $('shareRoom').onclick = run(async () => {
 });
 const invitedRoom = new URLSearchParams(location.search).get('oda')?.toUpperCase();
 if (roomCodePattern.test(invitedRoom || '')) showJoin(invitedRoom);
-$('startRoom').onclick = run(() => online.phase(code, 'playing', 0));
+$('readyToggle').onclick = run(() => online.ready(code, room?.ready?.[online.user.uid] !== true));
+$('startRoom').onclick = run(() => {
+  const entries = Object.keys(room?.players || {});
+  const ready = room?.ready || {};
+  if (entries.length < (MODE_INFO[room?.settings?.mode]?.min || 2) || !entries.every(uid => ready[uid] === true)) {
+    throw new Error('Maçı başlatmak için tüm oyuncular hazır olmalı.');
+  }
+  return online.phase(code, 'playing', 0);
+});
 $('next').onclick = run(() => {
   const last = session.index + 1 === game.rounds.length;
   if (code) return online.phase(code, last ? 'finished' : 'playing', last ? session.index : session.index + 1);
